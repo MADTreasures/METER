@@ -156,6 +156,8 @@ kbd {
   overflow-wrap: anywhere;
 }
 .next-meta, .next-after { color: var(--muted); font-size: clamp(.9rem, 1.6vw, 1.15rem); }
+.next-after { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 .9em; font-variant-numeric: tabular-nums; }
+.next-after::before { content: "Danach:"; }
 
 /* Rollen als Bahnen: eine Zeile je Rolle, ein gemeinsamer Positionsstrich */
 .track { display: grid; gap: 4px; }
@@ -263,10 +265,12 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   .set-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 
-/* Kleines Fenster (z. B. oben rechts in der Ecke): nur Zählwerk, nächste Klebstelle und Enter-Zeile.
+/* Kleines Fenster (z. B. oben rechts in der Ecke): Meter, die nächsten Klebstellen, Reset und Enter-Zeile.
    Alles Übrige bleibt darunter und ist per Scrollen erreichbar. */
 @media (max-height: 540px) {
-  .brand, .btn-fs, .lbl-long, .counter > .label, .unit, .track, .notice, .next-after, .alarm-row p { display: none; }
+  .brand, .btn-fs, .lbl-long, .counter > .label, .unit, .track, .notice, .alarm-row p, .status .speed { display: none; }
+  .next-after { font-size: .8rem; gap: 0 .7em; }
+  .next-after li:nth-child(n+3) { display: none; }
   .next-roll { color: var(--ink); font-size: .85rem; }
   .btn { padding: .25em .6em; font-size: .82rem; }
   .readout { grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
@@ -281,12 +285,9 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   .keycap-main { padding: .5em .7em; box-shadow: 0 3px 0 var(--accent-deep); }
   .act-text { line-height: 1.4; }
   .hint:not(.is-urgent) { display: none; }
+  .act-sub .btn-link { display: none; }
   .alarm { gap: 4px; padding-block: 2px 6px; border-block-width: 4px; }
   body.is-alert .top { display: none; }
-}
-/* Sehr niedriges Fenster: auch die Kopfzeile weicht, es bleiben Zählwerk, Klebstelle und Enter-Zeile. */
-@media (max-height: 230px) {
-  .top { display: none; }
 }
 </style>
 </head>
@@ -301,7 +302,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     <div class="top-actions">
       <button class="btn" id="btnMini" type="button" hidden>Mini-Fenster</button>
       <button class="btn btn-fs" id="btnFs" type="button">Vollbild</button>
-      <button class="btn" id="btnNew" type="button">Reset für neue Rollen</button>
+      <button class="btn" id="btnNew" type="button">Reset bei Folienwechsel</button>
       <span class="confirm" id="newConfirm" hidden>
         Zähler auf 0 stellen und alle Klebstellen leeren?
         <button class="btn" id="btnNewYes" type="button">Ja, Reset</button>
@@ -336,7 +337,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       <p class="label"><span class="lbl-long" id="nextPre">Nächste Klebstelle</span> <span class="next-roll" id="nextRoll"></span></p>
       <p class="next-big" id="nextBig">–</p>
       <p class="next-meta" id="nextMeta"></p>
-      <p class="next-after" id="nextAfter"></p>
+      <ul class="next-after" id="nextAfter" hidden><li></li><li></li><li></li></ul>
     </div>
   </section>
 
@@ -443,7 +444,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     drums: $('drums'), drum: Array.from(document.querySelectorAll('.drum')), dot: $('dot'),
     statusText: $('statusText'), speedText: $('speedText'), speedQual: $('speedQual'),
     bgh: $('bghInput'), bghNote: $('bghNote'), learnList: $('learnList'), learnEmpty: $('learnEmpty'),
-    nextPre: $('nextPre'), nextRoll: $('nextRoll'), nextBig: $('nextBig'), nextMeta: $('nextMeta'), nextAfter: $('nextAfter'),
+    nextPre: $('nextPre'), nextRoll: $('nextRoll'), nextBig: $('nextBig'), nextMeta: $('nextMeta'), nextAfter: $('nextAfter'), nextAfterLi: Array.from(document.querySelectorAll('#nextAfter li')),
     alarm: $('alarm'), alarmTitle: $('alarmTitle'), alarmRoll: $('alarmRoll'), alarmNum: $('alarmNum'),
     alarmSub: $('alarmSub'), btnSeen: $('btnSeen'),
     lanes: $('lanes'), trackEnd: $('trackEnd'), trackRest: $('trackRest'),
@@ -582,6 +583,13 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     if (min < 60) return 'ca. ' + min + ' min';
     const m = min % 60;
     return 'ca. ' + Math.floor(min / 60) + ' h ' + (m < 10 ? '0' : '') + m + ' min';
+  }
+  function fmtShort(sec) {
+    const min = Math.round(sec / 60);
+    if (min < 1) return 'gleich';
+    if (min < 60) return min + ' min';
+    const m = min % 60;
+    return Math.floor(min / 60) + ' h ' + (m < 10 ? '0' : '') + m;
   }
   function fmtClock(sec) {
     const s = Math.max(0, Math.floor(sec));
@@ -1245,7 +1253,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   async function openMini() {
     if (pipWin) { closeMini(); return; }
     try {
-      const w = await window.documentPictureInPicture.requestWindow({ width: 480, height: 260 });
+      const w = await window.documentPictureInPicture.requestWindow({ width: 520, height: 300 });
       const d = w.document;
       d.documentElement.lang = 'de';
       d.title = TITLE;
@@ -1324,7 +1332,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     const active = actives.find((x) => x.eff >= p) || actives[actives.length - 1] || null;
     const open = sorted.filter((x) => x.status === 'pending' || x.status === 'wait');
     const next = active || open[0] || null;
-    const after = open.find((x) => x !== next) || null;
+    const after = open.filter((x) => x !== next).slice(0, 3);   // die folgenden Klebstellen
     return { list, sorted, actives, active, next, after };
   }
 
@@ -1396,7 +1404,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     let roll = '';
     let big;
     let meta;
-    let after = '';
+    let after = [];
     if (!view.sorted.length) {
       big = '–';
       meta = 'Noch keine Klebstelle eingetragen.';
@@ -1415,14 +1423,22 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
         if (d > 0 && S.mode === 'running' && S.speed > 0) meta += ', ' + fmtEta(d / S.speed);
         const mpb = metersPerSheet();
         if (d > 0 && mpb) meta += ', etwa ' + Math.round(d / mpb) + ' Bogen';
-        if (view.after) after = 'Danach Rolle ' + view.after.no + ' in ' + Math.ceil(view.after.eff - p) + ' m.';
+        after = view.after;
       }
     }
     setText(el.nextPre, roll ? 'Nächste Klebstelle:' : 'Nächste Klebstelle');
     setText(el.nextRoll, roll);
     setText(el.nextBig, big);
     setText(el.nextMeta, meta);
-    setText(el.nextAfter, after);
+    el.nextAfter.hidden = after.length === 0;
+    el.nextAfterLi.forEach((li, i) => {
+      const x = after[i];
+      li.hidden = !x;
+      if (!x) return;
+      const d = x.eff - p;
+      setText(li, 'Rolle ' + x.no + ' in ' + Math.ceil(d) + ' m'
+        + (S.mode === 'running' && S.speed > 0 ? ' (' + fmtShort(d / S.speed) + ')' : ''));
+    });
   }
 
   function renderRows(view, p) {
@@ -1561,7 +1577,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     const L = rollLen();
     const atEnd = L != null && S.started && (est != null ? est : S.pos) >= L;
     if (atEnd) {
-      hint = 'Rollenende (' + fmtVal(L) + ' m) erreicht. Beim Rollenwechsel oben «Reset für neue Rollen» drücken.';
+      hint = 'Rollenende (' + fmtVal(L) + ' m) erreicht. Beim Folienwechsel «Reset bei Folienwechsel» drücken.';
       urgent = true;
     }
     // Solange ein Eingabefeld aktiv ist, startet Enter nichts.

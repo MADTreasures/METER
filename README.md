@@ -18,7 +18,7 @@ und keine Installation. Das Fenster muss angeklickt sein, damit die Tasten ankom
    Stimmen beide Messungen überein, steht «kalibriert» da; sonst folgt 300 m.
    Die Zahl im Feld bleibt stehen, bis Enter gedrückt wird. Der mitgerechnete Stand verschiebt sie nie.
 4. Maschine steht: **Leertaste**. Läuft sie wieder: **Enter**.
-5. Rollenwechsel: Zähler an der Maschine zurückstellen und im Programm **Reset für neue Rollen** drücken.
+5. Folienwechsel: Zähler an der Maschine zurückstellen und im Programm **Reset bei Folienwechsel** drücken.
    Danach wird neu kalibriert.
 
 Nachgleichen unterwegs: **Enter** merkt die nächste volle Hundert vor (mit − und + oder durch Eintippen
@@ -45,8 +45,9 @@ Mit eingetragenen Bg/h zeigt der Hinweis auch, wie viele Bogen es bis zur Klebst
 ## Kleines Fenster
 
 Die Anzeige passt sich der Fenstergrösse an. Wird das Fenster klein gezogen (z. B. oben rechts in die
-Ecke), bleiben Zählwerk, nächste Klebstelle mit Rolle und die Enter-Zeile sichtbar. Der Hinweis füllt
-das ganze Fenster grün und nennt die Rolle.
+Ecke), bleibt das Wichtigste sichtbar: die Meter, die nächsten Klebstellen mit Rolle und Abstand,
+der Knopf **Reset bei Folienwechsel** und die Enter-Zeile. Der Hinweis füllt das ganze Fenster grün
+und nennt die betroffenen Rollen.
 
 In Chrome und Edge gibt es zusätzlich den Knopf **Mini-Fenster**: ein kleines Fenster, das über
 anderen Programmen sichtbar bleibt.
