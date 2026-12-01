@@ -1,0 +1,1165 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Folien-Nahtwarner</title>
+<style>
+/* Layout: ein Instrumentenbrett. Oben Zählwerk und nächste Klebstelle, darunter die Rolle als Leiste,
+   dann die Enter-Zeile als einzige hervorgehobene Bedienfläche, zuletzt Klebstellen und Einstellungen.
+   Grün ist allein dem Naht-Hinweis vorbehalten. Keine Netz-Abhängigkeiten: läuft per Doppelklick. */
+:root {
+  --bg: #e4e8eb;
+  --panel: #f6f7f8;
+  --field: #ffffff;
+  --ink: #14181c;
+  --muted: #55606a;
+  --line: #bfc7ce;
+  --accent: #1c4fd6;
+  --accent-deep: #123592;
+  --accent-ink: #ffffff;
+  --drum: #101214;
+  --drum-shade: #000000;
+  --drum-frame: #2a2f35;
+  --drum-ink: #f5f7f8;
+  --go: #19d466;
+  --go-2: #8dffb6;
+  --go-panel: #e3ffed;
+  --go-field: #ffffff;
+  --go-ink: #04230f;
+  --go-muted: #0d4f29;
+  --go-line: #0a7a3c;
+  --font-display: "Bahnschrift", "DIN Alternate", "Roboto Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Segoe UI", system-ui, -apple-system, "Roboto", "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121518; --panel: #1b1f24; --field: #0e1114; --ink: #e9edf0; --muted: #9aa5af; --line: #363d45;
+    --accent: #8aadff; --accent-deep: #4f74cf; --accent-ink: #0a1122;
+    --drum: #08090a; --drum-frame: #3a424b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121518; --panel: #1b1f24; --field: #0e1114; --ink: #e9edf0; --muted: #9aa5af; --line: #363d45;
+  --accent: #8aadff; --accent-deep: #4f74cf; --accent-ink: #0a1122;
+  --drum: #08090a; --drum-frame: #3a424b;
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 1rem/1.45 var(--font-body);
+  padding-block: clamp(12px, 2vw, 24px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+/* Naht-Hinweis: die ganze Seite wird grün, in beiden Themes gleich. */
+body.is-alert {
+  --bg: var(--go); --panel: var(--go-panel); --field: var(--go-field);
+  --ink: var(--go-ink); --muted: var(--go-muted); --line: var(--go-line);
+  --accent: var(--go-ink); --accent-deep: var(--drum-shade); --accent-ink: var(--go-2);
+  animation: naht-puls 1.1s ease-in-out infinite;
+}
+@keyframes naht-puls { 0%, 100% { background-color: var(--go); } 50% { background-color: var(--go-2); } }
+@keyframes blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) {
+  body.is-alert { animation: none; }
+  .dot { animation: none !important; }
+}
+
+.wrap { max-width: 1180px; margin-inline: auto; display: grid; gap: clamp(14px, 1.8vw, 22px); }
+h1, h2, p { margin: 0; }
+h1 { font: 700 1.4rem/1.1 var(--font-display); letter-spacing: .02em; }
+h2, .label {
+  font: 700 .8rem/1.2 var(--font-body); letter-spacing: .09em; text-transform: uppercase; color: var(--muted);
+}
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+input { font: inherit; color: inherit; }
+kbd {
+  font: 700 .82em/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase;
+  padding: .3em .5em; border: 1.5px solid currentColor; border-radius: 5px; white-space: nowrap;
+}
+
+.btn {
+  display: inline-flex; align-items: center; gap: .55em; padding: .5em .9em;
+  border: 1.5px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); font-weight: 600;
+}
+.btn:hover:not(:disabled) { border-color: var(--ink); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.is-due { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn-link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; text-decoration: underline; }
+
+/* Kopf */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.top .sub { color: var(--muted); font-size: .92rem; }
+.top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
+
+/* Naht-Banner */
+.alarm { display: grid; gap: 10px; padding-block: 4px 12px; border-block: 6px solid var(--ink); }
+.alarm-big {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .45em;
+  font: 800 clamp(2.3rem, 9.5vw, 6.2rem)/1.02 var(--font-display); letter-spacing: .01em; text-transform: uppercase;
+}
+.alarm-num { font-variant-numeric: tabular-nums; }
+.alarm-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.alarm-row p { font-size: clamp(1.05rem, 2vw, 1.4rem); font-weight: 600; min-width: 0; }
+
+/* Zählwerk und nächste Klebstelle */
+.readout { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(18px, 4vw, 60px); }
+.counter { display: grid; gap: 10px; justify-items: start; min-width: 0; }
+.counter-face { display: flex; align-items: flex-end; gap: .6rem; max-width: 100%; }
+.drums {
+  display: inline-flex; gap: clamp(3px, .5vw, 6px); padding: clamp(6px, .9vw, 10px);
+  background: var(--drum-frame); border-radius: 8px;
+  font: 600 clamp(3rem, 12.5vw, 6.6rem)/1 var(--font-display); color: var(--drum-ink);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+.drum {
+  display: grid; place-items: center; width: .72em; height: 1.24em; border-radius: 3px;
+  background: linear-gradient(180deg, var(--drum-shade) 0%, var(--drum) 24%, var(--drum) 76%, var(--drum-shade) 100%);
+}
+.drums.is-unknown .drum { opacity: .5; }
+.unit { font: 700 clamp(1.4rem, 3.6vw, 2.4rem)/1 var(--font-display); padding-bottom: .25em; }
+.status { display: flex; flex-wrap: wrap; align-items: center; gap: .1em .5em; font-weight: 600; }
+.dot { width: .7em; height: .7em; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
+.dot.is-on { background: var(--ink); animation: blink 1.2s steps(1, end) infinite; }
+.status .speed { color: var(--muted); font-weight: 400; }
+
+.next { display: grid; gap: 4px; min-width: 0; }
+.next-big {
+  font: 700 clamp(2.2rem, 6.4vw, 4.4rem)/1.05 var(--font-display); font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.next-meta { color: var(--muted); font-size: clamp(1rem, 1.6vw, 1.15rem); }
+
+/* Rollen-Leiste */
+.track { display: grid; gap: 2px; }
+.track-lane { position: relative; height: 1.25rem; font: 600 .78rem/1.25rem var(--font-body); font-variant-numeric: tabular-nums; color: var(--muted); }
+.track-bar { position: relative; height: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
+.track-fill { position: absolute; inset: 0 auto 0 0; background: var(--line); border-radius: 3px 0 0 3px; }
+.tr-win { position: absolute; top: 0; bottom: 0; background: var(--go); opacity: .75; }
+.tr-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); }
+.tr-lab { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; color: var(--ink); }
+.track-pos { position: absolute; top: -7px; bottom: -7px; width: 4px; margin-left: -2px; background: var(--accent); border-radius: 2px; }
+.track-scale { display: flex; justify-content: space-between; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Enter-Zeile */
+.action {
+  display: grid; gap: 12px; padding: clamp(14px, 2vw, 22px);
+  background: var(--panel); border: 2px solid var(--ink); border-radius: 14px;
+  transition: box-shadow .25s ease-out;
+}
+.action.is-hit { box-shadow: 0 0 0 7px var(--accent); transition: none; }
+.act-line { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+.keycap-main {
+  flex: none; display: inline-flex; align-items: center; gap: .4em;
+  font: 700 clamp(1.35rem, 2.8vw, 2rem)/1 var(--font-display); letter-spacing: .07em; text-transform: uppercase;
+  padding: .7em 1em; border: 0; border-radius: 10px;
+  background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 var(--accent-deep);
+}
+.keycap-main:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-deep); }
+.act-text { flex: 1 1 16ch; min-width: 0; font-size: clamp(1.15rem, 2.3vw, 1.65rem); font-weight: 600; line-height: 1.6; }
+.val-wrap { white-space: nowrap; }
+.val {
+  width: 6.2ch; padding: .12em .3em; text-align: right;
+  font: 700 1.2em/1.1 var(--font-display); font-variant-numeric: tabular-nums;
+  background: var(--field); border: 2px solid var(--ink); border-radius: 8px;
+}
+.val.is-pinned { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.act-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.hint { flex: 1 1 24ch; min-width: 0; color: var(--muted); }
+.hint.is-urgent { color: var(--ink); font-weight: 700; }
+.notice { color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; }
+.notice:empty { display: none; }
+
+/* Klebstellen und Einstellungen */
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); align-items: start; }
+.cols > section { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); min-width: 0; }
+.joint-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.joint { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr) 2.4rem; align-items: center; gap: 10px; min-height: 2.6rem; }
+.joint-in {
+  width: 100%; padding: .32em .5em; text-align: right;
+  font: 600 1.35rem/1.2 var(--font-display); font-variant-numeric: tabular-nums;
+  background: var(--field); border: 1.5px solid var(--line); border-radius: 8px;
+}
+.joint-in::placeholder { font: 400 .95rem/1.6 var(--font-body); color: var(--muted); text-align: left; }
+.chip { justify-self: start; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 0; }
+.joint[data-s="active"] .chip { color: var(--ink); font-weight: 700; }
+.joint[data-s="active"] .joint-in { border-color: var(--ink); border-width: 2.5px; }
+.joint[data-s="passed"] .joint-in, .joint[data-s="seen"] .joint-in { color: var(--muted); text-decoration: line-through; }
+.joint-del {
+  width: 2.4rem; height: 2.4rem; display: grid; place-items: center; font-size: 1.3rem; line-height: 1;
+  background: none; border: 1.5px solid transparent; border-radius: 8px; color: var(--muted);
+}
+.joint-del:hover { border-color: var(--line); color: var(--ink); }
+.small { color: var(--muted); font-size: .92rem; }
+
+.set-row { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); align-items: center; gap: 10px; }
+.set-row label { font-weight: 600; }
+.set-in { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.set-in input {
+  width: 5.6rem; padding: .28em .45em; text-align: right;
+  font: 600 1.1rem/1.2 var(--font-display); font-variant-numeric: tabular-nums;
+  background: var(--field); border: 1.5px solid var(--line); border-radius: 8px;
+}
+fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; min-width: 0; }
+legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
+.radio { display: flex; align-items: flex-start; gap: .55em; }
+.radio input { margin-top: .3em; flex: none; }
+.keys { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; color: var(--muted); font-size: .92rem; }
+
+@media (max-width: 760px) {
+  .readout, .cols { grid-template-columns: minmax(0, 1fr); }
+  .set-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>Nahtwarner</h1>
+      <p class="sub">Rechnet die Meter mit und leuchtet grün, wenn eine Klebstelle kommt.</p>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnFs" type="button">Vollbild</button>
+      <button class="btn" id="btnNew" type="button">Reset für neue Rolle</button>
+      <span class="confirm" id="newConfirm" hidden>
+        Zähler auf 0 stellen und Klebstellen leeren?
+        <button class="btn" id="btnNewYes" type="button">Ja, Reset</button>
+        <button class="btn" id="btnNewNo" type="button">Abbrechen</button>
+      </span>
+    </div>
+  </header>
+
+  <section class="alarm" id="alarm" hidden>
+    <p class="alarm-big"><span id="alarmTitle" role="alert">Naht kommt</span> <span class="alarm-num" id="alarmNum" aria-live="off"></span></p>
+    <div class="alarm-row">
+      <p id="alarmSub"></p>
+      <button class="btn" id="btnSeen" type="button">Naht gesehen, Hinweis aus</button>
+    </div>
+  </section>
+
+  <section class="readout" aria-label="Zählerstand und nächste Klebstelle">
+    <div class="counter">
+      <p class="label">Meter, mitgerechnet</p>
+      <div class="counter-face">
+        <div class="drums" id="drums" role="img" aria-label="0 Meter">
+          <span class="drum">0</span><span class="drum">0</span><span class="drum">0</span><span class="drum">0</span><span class="drum">0</span><span class="drum">0</span>
+        </div>
+        <span class="unit" aria-hidden="true">m</span>
+      </div>
+      <p class="status"><span class="dot" id="dot"></span><span id="statusText">Bereit</span><span class="speed" id="speedText"></span></p>
+    </div>
+    <div class="next">
+      <p class="label" id="nextLabel">Nächste Klebstelle</p>
+      <p class="next-big" id="nextBig">–</p>
+      <p class="next-meta" id="nextMeta"></p>
+    </div>
+  </section>
+
+  <section class="track" aria-hidden="true">
+    <div class="track-lane" id="laneTop"></div>
+    <div class="track-bar" id="trackBar">
+      <div class="track-fill" id="trackFill"></div>
+      <div id="trackMarks"></div>
+      <div class="track-pos" id="trackPos"></div>
+    </div>
+    <div class="track-lane" id="laneBot"></div>
+    <div class="track-scale"><span>0</span><span id="trackRest"></span><span id="trackEnd"></span></div>
+  </section>
+
+  <section class="action" id="action" aria-label="Abgleich mit dem Zähler">
+    <div class="act-line">
+      <button class="keycap-main" id="btnMain" type="button">Enter <span aria-hidden="true">⏎</span></button>
+      <p class="act-text">
+        <span id="actPre">drücken, sobald die Folie läuft. Zählerstand jetzt:</span>
+        <span class="val-wrap"><input class="val" id="valInput" type="text" inputmode="decimal" autocomplete="off" aria-label="Zählerstand jetzt in Metern" value="0"> m</span>
+        <span id="actPost"></span>
+      </p>
+    </div>
+    <div class="act-sub">
+      <p class="hint" id="hint"></p>
+      <button class="btn-link" id="btnUnpin" type="button" hidden>wieder automatisch</button>
+      <button class="btn" id="btnStop" type="button" disabled><kbd>Leertaste</kbd> Maschine steht</button>
+      <button class="btn" id="btnUndo" type="button" disabled>Rückgängig</button>
+    </div>
+    <p class="notice" id="notice" role="status"></p>
+  </section>
+
+  <div class="cols">
+    <section aria-labelledby="hJoints">
+      <h2 id="hJoints">Klebstellen laut Etikett (Meter)</h2>
+      <ul class="joint-list" id="jointList"></ul>
+      <p class="small" id="jointNote">Nach jeder Zahl erscheint ein neues Feld. Die ganze Etikett-Zeile geht auch auf einmal: 3710; 4420; 7120; 7920</p>
+    </section>
+
+    <section aria-labelledby="hSet">
+      <h2 id="hSet">Einstellungen</h2>
+      <div class="set-row">
+        <label for="setLead">Hinweis beginnt</label>
+        <span class="set-in"><input id="setLead" type="text" inputmode="decimal" autocomplete="off"> m vor der Klebstelle</span>
+      </div>
+      <div class="set-row">
+        <label for="setDur">Hinweis leuchtet</label>
+        <span class="set-in"><input id="setDur" type="text" inputmode="decimal" autocomplete="off"> m lang</span>
+      </div>
+      <p class="small" id="winExample"></p>
+      <div class="set-row">
+        <label for="setStep">Abgleich alle</label>
+        <span class="set-in"><input id="setStep" type="text" inputmode="decimal" autocomplete="off"> m auf dem Zähler</span>
+      </div>
+      <div class="set-row">
+        <label for="setSpeed">Geschwindigkeit</label>
+        <span class="set-in"><input id="setSpeed" type="text" inputmode="decimal" autocomplete="off" placeholder="–"> m/min <span class="small" id="speedNote"></span></span>
+      </div>
+      <div class="set-row">
+        <label for="setLen">Rollenlänge</label>
+        <span class="set-in"><input id="setLen" type="text" inputmode="decimal" autocomplete="off" placeholder="–"> m</span>
+      </div>
+      <fieldset>
+        <legend>Die Meterangaben auf dem Etikett zählen</legend>
+        <label class="radio"><input type="radio" name="dir" id="dirStart" value="start"> <span>ab Folienanfang (aussen). Angabe = Zählerstand.</span></label>
+        <label class="radio"><input type="radio" name="dir" id="dirCore" value="core"> <span>ab Kern (innen). Zählerstand = Rollenlänge minus Angabe.</span></label>
+      </fieldset>
+      <p class="small" id="dirWarn" hidden>Für «ab Kern» bitte die Rollenlänge eintragen.</p>
+      <p class="keys"><span><kbd>Enter</kbd> Folie läuft / abgleichen</span><span><kbd>Leertaste</kbd> Maschine steht</span></p>
+    </section>
+  </div>
+
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* Das Programm hat keine Verbindung zum Zähler. Es rechnet: Meter = letzter Abgleich + Geschwindigkeit × Zeit.
+     Jeder Enter-Druck ist ein Abgleich mit dem echten Zähler und verbessert die Geschwindigkeit. */
+
+  const KEY = 'nahtwarner.v1';
+  const TITLE = 'Folien-Nahtwarner';
+  const MAX_SPEED = 30;                 // m/s; alles darüber gilt als Fehldruck
+  const LOCKOUT_MS = 700;               // Schutz gegen Doppeldruck
+  const STALE_MS = 8 * 3600 * 1000;     // ältere laufende Sitzungen werden beim Öffnen gestoppt
+  const RUN_FIELDS = ['mode', 'started', 'pos', 't0', 'anchor', 'speed', 'trust', 'prov', 'base', 'explicit', 'pinned'];
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    drums: $('drums'), drum: Array.from(document.querySelectorAll('.drum')), dot: $('dot'),
+    statusText: $('statusText'), speedText: $('speedText'),
+    nextLabel: $('nextLabel'), nextBig: $('nextBig'), nextMeta: $('nextMeta'),
+    alarm: $('alarm'), alarmTitle: $('alarmTitle'), alarmNum: $('alarmNum'), alarmSub: $('alarmSub'), btnSeen: $('btnSeen'),
+    laneTop: $('laneTop'), laneBot: $('laneBot'), trackBar: $('trackBar'), trackFill: $('trackFill'),
+    trackMarks: $('trackMarks'), trackPos: $('trackPos'), trackEnd: $('trackEnd'), trackRest: $('trackRest'),
+    action: $('action'), btnMain: $('btnMain'), actPre: $('actPre'), actPost: $('actPost'), val: $('valInput'),
+    hint: $('hint'), btnUnpin: $('btnUnpin'), btnStop: $('btnStop'), btnUndo: $('btnUndo'), notice: $('notice'),
+    list: $('jointList'), jointNote: $('jointNote'),
+    setLead: $('setLead'), setDur: $('setDur'), setStep: $('setStep'), setSpeed: $('setSpeed'), setLen: $('setLen'),
+    dirStart: $('dirStart'), dirCore: $('dirCore'), dirWarn: $('dirWarn'), winExample: $('winExample'), speedNote: $('speedNote'),
+    btnFs: $('btnFs'), btnNew: $('btnNew'), newConfirm: $('newConfirm'), btnNewYes: $('btnNewYes'), btnNewNo: $('btnNewNo')
+  };
+  document.documentElement.lang = 'de';
+
+  /* ---------- Zustand ---------- */
+
+  function freshState() {
+    return {
+      v: 1,
+      // Startwerte: die Rolle vom Etikett-Foto (15000 m, Nähte 3710; 4420; 7120; 7920)
+      joints: [
+        { id: 1, raw: '3710', done: false },
+        { id: 2, raw: '4420', done: false },
+        { id: 3, raw: '7120', done: false },
+        { id: 4, raw: '7920', done: false },
+        { id: 5, raw: '', done: false }
+      ],
+      nextId: 6,
+      seeded: true,
+      mode: 'stopped',      // 'stopped' | 'running'
+      started: false,       // auf dieser Rolle schon einmal gelaufen
+      pos: 0,               // Meter beim letzten Abgleich
+      t0: null,             // Zeitpunkt des letzten Abgleichs (ms)
+      anchor: 'start',      // 'start' = Anfahren, 'mark' = Abgleich bei laufender Folie
+      speed: null,          // m/s
+      trust: 'none',        // 'none' | 'carried' (übernommen/von Hand) | 'measured'
+      prov: false,          // Geschwindigkeit enthält noch den Anlauf
+      base: null,           // erster sauberer Abgleich seit dem Anfahren, für die lange Messstrecke
+      explicit: null,       // fest vorgegebene nächste Abgleich-Marke
+      pinned: null,         // von Hand eingetippte Abgleich-Marke
+      set: { lead: 50, dur: 100, step: 100, rollLen: 15000, fromCore: false }
+    };
+  }
+
+  let loadNote = '';
+  function load() {
+    let s = freshState();
+    try {
+      const o = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if (o && o.v === 1 && Array.isArray(o.joints)) {
+        const set = Object.assign(s.set, o.set || {});
+        s = Object.assign(s, o);
+        s.set = set;
+      }
+    } catch (e) { /* ohne Speicher läuft es auch */ }
+    s.joints = s.joints.filter((j) => j && typeof j.raw === 'string' && typeof j.id === 'number');
+    s.nextId = Math.max(s.nextId || 1, 1 + s.joints.reduce((m, j) => Math.max(m, j.id), 0));
+    if (!s.joints.length || s.joints[s.joints.length - 1].raw !== '') s.joints.push({ id: s.nextId++, raw: '', done: false });
+    if (typeof s.pos !== 'number' || !Number.isFinite(s.pos)) s.pos = 0;
+    if (s.mode === 'running') {
+      const age = Date.now() - s.t0;
+      if (typeof s.t0 !== 'number' || !(age >= 0) || age > STALE_MS) {
+        s.mode = 'stopped'; s.t0 = null; s.explicit = null; s.pinned = null;
+        loadNote = 'Die letzte Sitzung war zu alt und wurde gestoppt. Zählerstand bitte prüfen.';
+      } else {
+        loadNote = 'Seite neu geöffnet. Die Meter wurden aus der gespeicherten Zeit weitergerechnet.';
+      }
+    }
+    return s;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* egal */ } }
+
+  let S = load();
+  const hist = [];
+  function pushHist() {
+    const snap = {};
+    RUN_FIELDS.forEach((k) => { snap[k] = S[k]; });
+    snap.base = S.base ? { pos: S.base.pos, t: S.base.t } : null;
+    hist.push(snap);
+    if (hist.length > 30) hist.shift();
+  }
+
+  /* ---------- Zahlen ---------- */
+
+  function parseNum(str) {
+    const s = String(str == null ? '' : str).trim().replace(',', '.');
+    if (!s) return null;
+    const n = Number(s);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+  function cleanNum(str) {
+    let s = String(str).replace(',', '.').replace(/[^\d.]/g, '');
+    const i = s.indexOf('.');
+    if (i !== -1) s = s.slice(0, i + 1) + s.slice(i + 1).replace(/\./g, '');
+    return s;
+  }
+  const fmtVal = (n) => (Math.abs(n - Math.round(n)) < 1e-6 ? String(Math.round(n)) : n.toFixed(1));
+  const fmtFloor = (n) => String(Math.floor(n + 1e-6));
+  const fmtSpeed = (mps) => (mps * 60).toFixed(1) + ' m/min';
+  function fmtEta(sec) {
+    if (sec < 50) return 'ca. ' + Math.max(5, Math.round(sec / 5) * 5) + ' s';
+    const min = Math.round(sec / 60);
+    if (min < 60) return 'ca. ' + min + ' min';
+    const m = min % 60;
+    return 'ca. ' + Math.floor(min / 60) + ' h ' + (m < 10 ? '0' : '') + m + ' min';
+  }
+  function fmtClock(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  const rollLen = () => (typeof S.set.rollLen === 'number' && S.set.rollLen > 0 ? S.set.rollLen : null);
+
+  /* ---------- Rechnen ---------- */
+
+  function estimate(now) {
+    if (S.mode !== 'running') return S.pos;
+    if (S.speed == null) return null;            // läuft, aber Geschwindigkeit noch unbekannt
+    return S.pos + S.speed * (now - S.t0) / 1000;
+  }
+
+  // Nächste Marke oberhalb von p, mindestens einen halben Schritt entfernt (sonst misst man fast nur den Anlauf).
+  function nextAbove(p) {
+    const s = S.set.step;
+    let t = (Math.floor(p / s + 1e-9) + 1) * s;
+    if (t - p < s / 2) t += s;
+    return t;
+  }
+
+  // Auf welchen Zählerstand setzt der nächste Enter?
+  // Die Marke bleibt bis 40 % eines Schritts nach dem Durchlauf stehen, damit ein leicht
+  // vorauseilender Schätzwert nicht zur falschen Hunderterstelle springt.
+  function target(now) {
+    if (S.pinned != null) return { v: S.pinned, kind: 'pinned' };
+    const est = estimate(now);
+    const s = S.set.step;
+    if (est == null) return { v: S.explicit != null ? S.explicit : nextAbove(S.pos), kind: 'explicit' };
+    if (S.explicit != null && est <= S.explicit + 0.4 * s) return { v: S.explicit, kind: 'explicit' };
+    const raw = Math.ceil((est - 0.4 * s) / s - 1e-9) * s;
+    if (S.anchor === 'mark' && raw <= S.pos + 1e-6) return { v: raw + s, kind: 'auto', early: true };
+    return { v: raw, kind: 'auto' };
+  }
+
+  function start(now) {
+    pushHist();
+    S.mode = 'running'; S.started = true; S.t0 = now; S.anchor = 'start'; S.base = null; S.pinned = null;
+    S.explicit = (S.trust === 'measured' && S.speed != null) ? null : nextAbove(S.pos);
+    notify('Folie läuft ab ' + fmtFloor(S.pos) + ' m.');
+  }
+
+  function sync(now) {
+    const tg = target(now);
+    if (tg.early) {
+      notify('Bei ' + fmtVal(S.pos) + ' m ist schon abgeglichen. Nächster Abgleich bei ' + fmtVal(tg.v) + ' m.');
+      return;
+    }
+    const prev = { pos: S.pos, t: S.t0, anchor: S.anchor };
+    const dist = tg.v - prev.pos;
+    const dt = (now - prev.t) / 1000;
+    const old = S.speed;
+    let extra = '';
+    pushHist();
+
+    if (dist > 0 && dt >= 1) {
+      const seg = dist / dt;
+      if (seg > MAX_SPEED) {
+        extra = ' Die Geschwindigkeit wäre unglaubwürdig hoch und wurde nicht übernommen.';
+      } else if (prev.anchor === 'mark' && S.base) {
+        // Saubere Strecke bei laufender Folie. Solange sie zur langen Messstrecke passt, zählt die lange.
+        const long = (tg.v - S.base.pos) / ((now - S.base.t) / 1000);
+        if (long > 0 && Math.abs(seg - long) / long <= 0.04) {
+          S.speed = long;
+        } else {
+          S.speed = seg;
+          S.base = { pos: prev.pos, t: prev.t };
+        }
+        S.trust = 'measured'; S.prov = false;
+      } else {
+        // Strecke enthält das Anfahren. Eine bekannte Geschwindigkeit bleibt, wenn sie dazu passt.
+        if (old == null || Math.abs(seg - old) / old > 0.10) { S.speed = seg; S.prov = true; }
+        S.trust = 'measured';
+        S.base = null;
+      }
+    }
+
+    S.pos = tg.v; S.t0 = now; S.anchor = 'mark'; S.explicit = null; S.pinned = null;
+    if (!S.base || dist <= 0) S.base = { pos: tg.v, t: now };
+
+    let msg = 'Abgeglichen bei ' + fmtVal(tg.v) + ' m.';
+    if (S.speed != null) {
+      msg += ' Geschwindigkeit ' + fmtSpeed(S.speed);
+      if (old != null && Math.abs(S.speed - old) / old > 0.10) msg += ' (vorher ' + fmtSpeed(old) + ')';
+      msg += '.';
+    }
+    notify(msg + extra);
+  }
+
+  function stop(now) {
+    pushHist();
+    const est = estimate(now);
+    const unknown = est == null;
+    if (!unknown) S.pos = est;
+    S.mode = 'stopped'; S.t0 = null; S.explicit = null; S.pinned = null;
+    notify(unknown
+      ? 'Gestoppt, bevor die Geschwindigkeit gemessen war. Zählerstand bitte eintragen.'
+      : 'Gestoppt bei ' + fmtFloor(S.pos) + ' m.');
+  }
+
+  function undo() {
+    const snap = hist.pop();
+    if (!snap) return;
+    Object.assign(S, snap);
+    notify('Letzter Schritt rückgängig gemacht.');
+    afterChange();
+  }
+
+  function setManualSpeed(mps) {
+    pushHist();
+    const now = Date.now();
+    if (S.mode === 'running' && S.speed != null) { S.pos = estimate(now); S.t0 = now; S.anchor = 'start'; }
+    S.speed = mps; S.trust = 'carried'; S.prov = false; S.base = null;
+    notify('Geschwindigkeit von Hand gesetzt: ' + fmtSpeed(mps) + '.');
+    afterChange();
+  }
+
+  function newRoll() {
+    hist.length = 0;
+    S.joints = [{ id: S.nextId++, raw: '', done: false }];
+    S.seeded = false;
+    S.mode = 'stopped'; S.started = false; S.pos = 0; S.t0 = null; S.anchor = 'start';
+    S.trust = S.speed != null ? 'carried' : 'none'; S.prov = false;
+    S.base = null; S.explicit = null; S.pinned = null;
+    rebuildRows();
+    notify('Reset: Zähler auf 0. Klebstellen der neuen Rolle vom Etikett eintragen.');
+    afterChange();
+    focusJoint(S.joints[0].id);
+  }
+
+  /* ---------- Bedienung ---------- */
+
+  let lastAct = 0;
+  function guard() {
+    const now = Date.now();
+    if (now - lastAct < LOCKOUT_MS) return null;
+    lastAct = now;
+    return now;
+  }
+  function mainAction() {
+    const now = guard();
+    if (now == null) return;
+    if (S.mode === 'stopped') start(now); else sync(now);
+    el.action.classList.add('is-hit');
+    setTimeout(() => el.action.classList.remove('is-hit'), 260);
+    afterChange();
+  }
+  function stopAction() {
+    if (S.mode !== 'running') return;
+    const now = guard();
+    if (now == null) return;
+    stop(now);
+    afterChange();
+  }
+  function afterChange() { save(); updateWakeLock(); tick(); }
+
+  function notify(msg) {
+    const d = new Date();
+    const t = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
+    el.notice.textContent = t + '  ' + msg;
+  }
+
+  const isTextField = (t) => t instanceof HTMLTextAreaElement
+    || (t instanceof HTMLInputElement && !/^(checkbox|radio|button|submit|range)$/.test(t.type));
+
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    const inField = isTextField(t);
+    const onButton = !!(t && t.closest && t.closest('button, summary, a'));
+    if (e.key === 'Enter') {
+      if (inField || onButton) return;          // im Feld bestätigt Enter die Eingabe
+      e.preventDefault();
+      if (!e.repeat) mainAction();
+    } else if (e.key === ' ' || e.code === 'Space') {
+      if (inField || onButton || t instanceof HTMLInputElement) return;
+      e.preventDefault();
+      if (!e.repeat) stopAction();
+    }
+  });
+  // Nach einem Mausklick bleibt der Fokus nicht auf dem Knopf hängen, sonst würde Enter ihn erneut auslösen.
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button');
+    if (b && e.detail > 0) b.blur();
+  });
+
+  el.btnMain.addEventListener('click', mainAction);
+  el.btnStop.addEventListener('click', stopAction);
+  el.btnUndo.addEventListener('click', undo);
+  el.btnUnpin.addEventListener('click', () => { S.pinned = null; afterChange(); });
+  el.btnSeen.addEventListener('click', () => {
+    if (activeJoint) { activeJoint.done = true; afterChange(); }
+  });
+
+  // Zahlenfeld in der Enter-Zeile: gestoppt = Zählerstand, laufend = Marke für den nächsten Enter.
+  let valEdited = false;
+  el.val.addEventListener('focus', () => { valEdited = false; el.val.select(); });
+  el.val.addEventListener('input', () => {
+    valEdited = true;
+    const c = cleanNum(el.val.value);
+    if (c !== el.val.value) el.val.value = c;
+  });
+  el.val.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); el.val.blur(); }
+    else if (e.key === 'Escape') { valEdited = false; el.val.blur(); }
+  });
+  el.val.addEventListener('blur', () => {
+    if (valEdited) {
+      const v = parseNum(el.val.value);
+      if (S.mode === 'stopped') {
+        if (v != null && v !== S.pos) { pushHist(); S.pos = v; notify('Zählerstand gesetzt: ' + fmtVal(v) + ' m.'); }
+      } else {
+        S.pinned = v;                              // leer = wieder automatisch
+      }
+      valEdited = false;
+    }
+    lastVal = null;
+    afterChange();
+  });
+
+  /* ---------- Klebstellen-Felder ---------- */
+
+  const rows = new Map();
+  function buildRow(j) {
+    const li = document.createElement('li');
+    li.className = 'joint';
+    li.dataset.id = String(j.id);
+    const inp = document.createElement('input');
+    inp.className = 'joint-in';
+    inp.id = 'joint-' + j.id;
+    inp.type = 'text';
+    inp.inputMode = 'numeric';
+    inp.autocomplete = 'off';
+    inp.placeholder = 'Meter';
+    inp.setAttribute('aria-label', 'Klebstelle bei Meter');
+    inp.value = j.raw;
+    const chip = document.createElement('span');
+    chip.className = 'chip';
+    const del = document.createElement('button');
+    del.className = 'joint-del';
+    del.type = 'button';
+    del.textContent = '×';
+    del.setAttribute('aria-label', 'Klebstelle entfernen');
+    li.append(inp, chip, del);
+    rows.set(j.id, { li, inp, chip, del });
+    return li;
+  }
+  function rebuildRows() {
+    rows.clear();
+    el.list.textContent = '';
+    S.joints.forEach((j) => el.list.appendChild(buildRow(j)));
+  }
+  function appendMissingRows() {
+    S.joints.forEach((j) => { if (!rows.has(j.id)) el.list.appendChild(buildRow(j)); });
+  }
+  function pruneRows() {
+    const ids = new Set(S.joints.map((j) => j.id));
+    rows.forEach((r, id) => { if (!ids.has(id)) { r.li.remove(); rows.delete(id); } });
+  }
+  function ensureTail() {
+    if (!S.joints.length || S.joints[S.joints.length - 1].raw !== '') S.joints.push({ id: S.nextId++, raw: '', done: false });
+  }
+  function focusJoint(id) { const r = rows.get(id); if (r) r.inp.focus(); }
+  const jointIndex = (node) => {
+    const li = node.closest('.joint');
+    return li ? S.joints.findIndex((j) => j.id === Number(li.dataset.id)) : -1;
+  };
+
+  el.list.addEventListener('input', (e) => {
+    const inp = e.target.closest('.joint-in');
+    if (!inp) return;
+    const idx = jointIndex(inp);
+    if (idx < 0) return;
+    const text = inp.value;
+    S.seeded = false;
+    if (!/[;,\s\/|]/.test(text)) {
+      const c = cleanNum(text);
+      if (c !== text) inp.value = c;
+      S.joints[idx].raw = c;
+      S.joints[idx].done = false;
+      ensureTail();
+      appendMissingRows();
+    } else {
+      // Trennzeichen getippt oder ganze Etikett-Zeile eingefügt: auf die Felder verteilen.
+      const parts = text.split(/[;,\s\/|]+/).map(cleanNum).filter(Boolean);
+      S.joints[idx].raw = parts[0] || '';
+      S.joints[idx].done = false;
+      const extra = parts.slice(1).map((p) => ({ id: S.nextId++, raw: p, done: false }));
+      S.joints.splice(idx + 1, 0, ...extra);
+      ensureTail();
+      rebuildRows();
+      focusJoint(S.joints[Math.min(idx + parts.length, S.joints.length - 1)].id);
+    }
+    save();
+    tick();
+  });
+  el.list.addEventListener('keydown', (e) => {
+    const inp = e.target.closest('.joint-in');
+    if (!inp) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const idx = jointIndex(inp);
+      if (inp.value.trim() !== '' && idx >= 0 && idx < S.joints.length - 1) focusJoint(S.joints[idx + 1].id);
+      else inp.blur();
+    } else if (e.key === 'Escape') {
+      inp.blur();
+    }
+  });
+  el.list.addEventListener('focusout', (e) => {
+    if (!e.target.closest('.joint-in')) return;
+    setTimeout(() => {
+      const act = document.activeElement;
+      const before = S.joints.length;
+      S.joints = S.joints.filter((j, i) => j.raw !== '' || i === S.joints.length - 1 || (act && act.id === 'joint-' + j.id));
+      if (S.joints.length !== before) { pruneRows(); save(); tick(); }
+    }, 0);
+  });
+  el.list.addEventListener('click', (e) => {
+    const b = e.target.closest('.joint-del');
+    if (!b) return;
+    const idx = jointIndex(b);
+    if (idx < 0) return;
+    S.joints.splice(idx, 1);
+    S.seeded = false;
+    ensureTail();
+    pruneRows();
+    appendMissingRows();
+    save();
+    tick();
+  });
+
+  /* ---------- Einstellungen ---------- */
+
+  function showSettings() {
+    el.setLead.value = fmtVal(S.set.lead);
+    el.setDur.value = fmtVal(S.set.dur);
+    el.setStep.value = fmtVal(S.set.step);
+    el.setLen.value = rollLen() != null ? fmtVal(S.set.rollLen) : '';
+    el.dirStart.checked = !S.set.fromCore;
+    el.dirCore.checked = !!S.set.fromCore;
+  }
+  function bindSetting(input, key, min, allowEmpty) {
+    input.addEventListener('input', () => {
+      const c = cleanNum(input.value);
+      if (c !== input.value) input.value = c;
+    });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); input.blur(); } });
+    input.addEventListener('blur', () => {
+      const v = parseNum(input.value);
+      if (v == null && allowEmpty) S.set[key] = null;
+      else if (v != null && v >= min) S.set[key] = v;
+      showSettings();
+      trackSig = '';
+      save();
+      tick();
+    });
+  }
+  bindSetting(el.setLead, 'lead', 0, false);
+  bindSetting(el.setDur, 'dur', 1, false);
+  bindSetting(el.setStep, 'step', 1, false);
+  bindSetting(el.setLen, 'rollLen', 1, true);
+  [el.dirStart, el.dirCore].forEach((r) => r.addEventListener('change', () => {
+    S.set.fromCore = el.dirCore.checked;
+    trackSig = '';
+    save();
+    tick();
+  }));
+
+  let speedEdited = false;
+  el.setSpeed.addEventListener('focus', () => { speedEdited = false; el.setSpeed.select(); });
+  el.setSpeed.addEventListener('input', () => {
+    speedEdited = true;
+    const c = cleanNum(el.setSpeed.value);
+    if (c !== el.setSpeed.value) el.setSpeed.value = c;
+  });
+  el.setSpeed.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); el.setSpeed.blur(); }
+    else if (e.key === 'Escape') { speedEdited = false; el.setSpeed.blur(); }
+  });
+  el.setSpeed.addEventListener('blur', () => {
+    if (speedEdited) {
+      const v = parseNum(el.setSpeed.value);
+      if (v != null && v > 0 && v / 60 <= MAX_SPEED) setManualSpeed(v / 60);
+      speedEdited = false;
+    }
+    lastSpeedShown = null;
+    tick();
+  });
+
+  /* ---------- Kopf: Neue Rolle, Vollbild, Bildschirm wach halten ---------- */
+
+  let confirmTimer = 0;
+  function showConfirm(on) {
+    clearTimeout(confirmTimer);
+    el.btnNew.hidden = on;
+    el.newConfirm.hidden = !on;
+    if (on) confirmTimer = setTimeout(() => showConfirm(false), 8000);
+  }
+  el.btnNew.addEventListener('click', () => showConfirm(true));
+  el.btnNewNo.addEventListener('click', () => showConfirm(false));
+  el.btnNewYes.addEventListener('click', () => { showConfirm(false); newRoll(); });
+
+  if (!document.fullscreenEnabled) el.btnFs.hidden = true;
+  el.btnFs.addEventListener('click', () => {
+    try {
+      const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) { /* nicht überall erlaubt */ }
+  });
+  document.addEventListener('fullscreenchange', () => {
+    el.btnFs.textContent = document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild';
+  });
+
+  let wake = null;
+  async function updateWakeLock() {
+    try {
+      if (S.mode === 'running' && document.visibilityState === 'visible') {
+        if (!wake && navigator.wakeLock) {
+          wake = await navigator.wakeLock.request('screen');
+          wake.addEventListener('release', () => { wake = null; });
+        }
+      } else if (wake) {
+        const w = wake;
+        wake = null;
+        await w.release();
+      }
+    } catch (e) { wake = null; }
+  }
+  document.addEventListener('visibilitychange', updateWakeLock);
+
+  /* ---------- Anzeige ---------- */
+
+  const textCache = new WeakMap();
+  function setText(node, txt) {
+    if (textCache.get(node) !== txt) { textCache.set(node, txt); node.textContent = txt; }
+  }
+  let lastVal = null;
+  function setVal(v) {
+    if (document.activeElement === el.val) return;
+    if (lastVal !== v) { lastVal = v; el.val.value = v; }
+  }
+
+  function computeView(p, known) {
+    const L = rollLen();
+    const list = [];
+    S.joints.forEach((j) => {
+      const v = parseNum(j.raw);
+      if (v == null) return;
+      const eff = (S.set.fromCore && L != null) ? L - v : v;
+      const startAt = eff - S.set.lead;
+      const endAt = startAt + S.set.dur;
+      let status;
+      if (!known) status = 'wait';
+      else if (p < startAt) { status = 'pending'; j.done = false; }
+      else if (p < endAt) status = j.done ? 'seen' : 'active';
+      else status = 'passed';
+      list.push({ j, v, eff, start: startAt, end: endAt, status });
+    });
+    const sorted = list.slice().sort((a, b) => a.eff - b.eff);
+    const actives = sorted.filter((x) => x.status === 'active');
+    const active = actives.find((x) => x.eff >= p) || actives[actives.length - 1] || null;
+    const next = active || sorted.find((x) => x.status === 'pending' || x.status === 'wait') || null;
+    return { list, sorted, active, next };
+  }
+
+  let alertOn = false;
+  let activeJoint = null;
+  function renderAlert(view, p) {
+    const a = view.active;
+    activeJoint = a ? a.j : null;
+    const on = !!a;
+    if (on !== alertOn) {
+      alertOn = on;
+      document.body.classList.toggle('is-alert', on);
+      el.alarm.hidden = !on;
+      document.title = on ? 'NAHT! ' + TITLE : TITLE;
+      if (on) window.scrollTo(0, 0);
+    }
+    if (!on) return;
+    const d = a.eff - p;
+    setText(el.alarmTitle, d > 0 ? 'Naht kommt' : 'Naht jetzt');
+    setText(el.alarmNum, d > 0 ? 'noch ' + Math.ceil(d) + ' m' : 'seit ' + Math.floor(-d) + ' m');
+    setText(el.alarmSub, 'Klebstelle bei ' + fmtVal(a.eff) + ' m'
+      + (S.set.fromCore && rollLen() != null ? ' (Etikett ' + fmtVal(a.v) + ' m)' : '')
+      + '. Der Hinweis endet bei ' + fmtVal(a.end) + ' m.');
+  }
+
+  function renderNext(view, p, known) {
+    const nx = view.next;
+    const total = view.sorted.length;
+    let label = 'Nächste Klebstelle';
+    let big;
+    let meta;
+    if (!total) {
+      big = '–';
+      meta = 'Noch keine Klebstelle eingetragen.';
+    } else if (!nx) {
+      big = 'keine mehr';
+      meta = 'Alle eingetragenen Klebstellen sind vorbei.';
+    } else {
+      label = 'Klebstelle ' + (view.sorted.indexOf(nx) + 1) + ' von ' + total;
+      const d = nx.eff - p;
+      if (!known) {
+        big = 'bei ' + fmtVal(nx.eff) + ' m';
+        meta = 'Der Abstand erscheint nach dem ersten Abgleich.';
+      } else {
+        big = d > 0 ? 'in ' + Math.ceil(d) + ' m' : 'seit ' + Math.floor(-d) + ' m';
+        meta = 'bei ' + fmtVal(nx.eff) + ' m';
+        if (d > 0 && S.mode === 'running' && S.speed > 0) meta += ', ' + fmtEta(d / S.speed);
+      }
+    }
+    setText(el.nextLabel, label);
+    setText(el.nextBig, big);
+    setText(el.nextMeta, meta);
+  }
+
+  function renderRows(view, p, known) {
+    const byId = new Map(view.list.map((x) => [x.j.id, x]));
+    const core = S.set.fromCore && rollLen() != null;
+    S.joints.forEach((j, i) => {
+      const r = rows.get(j.id);
+      if (!r) return;
+      const x = byId.get(j.id);
+      const isTail = i === S.joints.length - 1;
+      r.del.hidden = isTail && j.raw === '';
+      let st = 'none';
+      let txt = '';
+      if (x) {
+        st = x.status;
+        const pre = core ? 'Zähler ' + fmtVal(x.eff) + ' m, ' : '';
+        if (st === 'wait') txt = pre + 'wartet auf den Abgleich';
+        else if (st === 'pending') {
+          const d = x.eff - p;
+          txt = pre + 'in ' + Math.ceil(d) + ' m' + (S.mode === 'running' && S.speed > 0 ? ', ' + fmtEta(d / S.speed) : '');
+        } else if (st === 'active') txt = pre + 'Hinweis leuchtet';
+        else if (st === 'seen') txt = pre + 'gesehen';
+        else txt = pre + 'vorbei';
+      } else if (j.raw !== '') {
+        st = 'bad';
+        txt = 'keine gültige Zahl';
+      }
+      setText(r.chip, txt);
+      if (r.li.dataset.s !== st) r.li.dataset.s = st;
+    });
+  }
+
+  let trackSig = '';
+  function renderTrack(view, p) {
+    const L = rollLen();
+    let max = L;
+    if (max == null) {
+      const far = view.sorted.length ? view.sorted[view.sorted.length - 1].end : 0;
+      max = Math.max(1000, Math.ceil((Math.max(far, p) + 200) / 500) * 500);
+    }
+    const w = el.trackBar.clientWidth || 600;
+    const sig = max + '|' + w + '|' + view.sorted.map((x) => x.eff + ':' + x.start + ':' + x.end).join(',');
+    if (sig !== trackSig) {
+      trackSig = sig;
+      el.trackMarks.textContent = '';
+      el.laneTop.textContent = '';
+      el.laneBot.textContent = '';
+      setText(el.trackEnd, fmtVal(max) + ' m');
+      const c01 = (n) => Math.min(1, Math.max(0, n));
+      let lastTop = -1e9;
+      let lastBot = -1e9;
+      view.sorted.forEach((x) => {
+        const a = c01(x.start / max);
+        const b = c01(x.end / max);
+        const win = document.createElement('i');
+        win.className = 'tr-win';
+        win.style.left = (a * 100) + '%';
+        win.style.width = ((b - a) * 100) + '%';
+        const tk = document.createElement('i');
+        tk.className = 'tr-tick';
+        tk.style.left = (c01(x.eff / max) * 100) + '%';
+        el.trackMarks.append(win, tk);
+        // Beschriftung auf zwei Zeilen verteilen, damit nahe Klebstellen sich nicht überdecken
+        const px = Math.min(w - 20, Math.max(20, c01(x.eff / max) * w));
+        const lab = document.createElement('span');
+        lab.className = 'tr-lab';
+        lab.textContent = fmtVal(x.eff);
+        lab.style.left = px + 'px';
+        if (px - lastTop >= 46) { lastTop = px; el.laneTop.appendChild(lab); }
+        else if (px - lastBot >= 46) { lastBot = px; el.laneBot.appendChild(lab); }
+      });
+    }
+    setText(el.trackRest, L == null ? '' : p < L ? 'noch ' + Math.ceil(L - p) + ' m auf der Rolle' : 'Rollenende erreicht');
+    const f = Math.min(1, Math.max(0, p / max));
+    el.trackFill.style.width = (f * 100) + '%';
+    el.trackPos.style.left = (f * 100) + '%';
+  }
+
+  let lastSpeedShown = null;
+  function renderAction(now, est, view) {
+    const running = S.mode === 'running';
+    el.btnStop.disabled = !running;
+    el.btnUndo.disabled = hist.length === 0;
+    el.btnUnpin.hidden = !(running && S.pinned != null);
+    el.val.classList.toggle('is-pinned', running && S.pinned != null);
+    let hint;
+    let urgent = false;
+
+    if (!running) {
+      setText(el.actPre, 'drücken, sobald die Folie ' + (S.started ? 'wieder ' : '') + 'läuft. Zählerstand jetzt:');
+      setText(el.actPost, '');
+      setVal(fmtFloor(S.pos));
+      if (S.started) hint = 'Maschine steht. Zeigt der Zähler etwas anderes, die Zahl oben korrigieren.';
+      else if (S.speed != null) hint = 'Geschwindigkeit vom letzten Lauf: ' + fmtSpeed(S.speed) + '. Der Enter bei ' + fmtVal(nextAbove(S.pos)) + ' m prüft sie.';
+      else hint = 'Danach nochmals Enter, wenn der Zähler ' + fmtVal(nextAbove(S.pos)) + ' m zeigt. So wird die Geschwindigkeit gemessen.';
+    } else {
+      const tg = target(now);
+      setText(el.actPre, 'drücken, wenn der Zähler');
+      setText(el.actPost, 'zeigt');
+      setVal(fmtVal(tg.v));
+      const nx = view.sorted.find((x) => x.status === 'pending');
+      if (est == null) {
+        hint = 'Geschwindigkeit wird gemessen (' + fmtClock((now - S.t0) / 1000) + '). Die Nahtwarnung beginnt nach diesem Enter.';
+      } else if (tg.kind === 'pinned') {
+        hint = 'Fester Wert von Hand. Er gilt für den nächsten Enter.';
+      } else if (tg.kind === 'explicit') {
+        hint = 'Geschwindigkeit übernommen (' + fmtSpeed(S.speed) + '). Dieser Enter prüft sie.';
+      } else if (S.prov) {
+        hint = 'Für eine genauere Geschwindigkeit bei ' + fmtVal(tg.v) + ' m nochmals Enter drücken.';
+      } else if (nx && nx.start - est < 3 * S.set.step && tg.v < nx.start && (S.anchor === 'start' || nx.start - S.pos > S.set.step)) {
+        hint = 'Klebstelle in ' + Math.ceil(nx.eff - est) + ' m. Jetzt nochmals abgleichen.';
+        urgent = true;
+      } else {
+        hint = 'Abgleichen geht jederzeit. Anderer Zählerstand: Zahl anklicken, eintippen, mit Enter bestätigen.';
+      }
+    }
+    // Rollenende: beim Wechsel braucht auch das Programm einen Reset.
+    const L = rollLen();
+    const atEnd = L != null && S.started && (est != null ? est : S.pos) >= L;
+    if (atEnd) {
+      hint = 'Rollenende (' + fmtVal(L) + ' m) erreicht. Beim Rollenwechsel oben «Reset für neue Rolle» drücken.';
+      urgent = true;
+    }
+    el.btnNew.classList.toggle('is-due', atEnd);
+    setText(el.hint, hint);
+    el.hint.classList.toggle('is-urgent', urgent);
+    el.val.setAttribute('aria-label', running ? 'Zählerstand beim nächsten Enter in Metern' : 'Zählerstand jetzt in Metern');
+
+    if (document.activeElement !== el.setSpeed) {
+      const shown = S.speed != null ? (S.speed * 60).toFixed(1) : '';
+      if (shown !== lastSpeedShown) { lastSpeedShown = shown; el.setSpeed.value = shown; }
+    }
+    setText(el.speedNote, S.speed == null ? 'wird gemessen' : S.trust === 'carried' ? 'übernommen' : S.prov ? 'vorläufig' : 'gemessen');
+  }
+
+  function tick() {
+    const now = Date.now();
+    const est = estimate(now);
+    const known = est != null;
+    const p = known ? est : S.pos;
+    const running = S.mode === 'running';
+
+    const whole = Math.floor(p + 1e-6);
+    const digits = String(whole % 1000000).padStart(6, '0');
+    for (let i = 0; i < 6; i++) setText(el.drum[i], digits[i]);
+    el.drums.classList.toggle('is-unknown', !known);
+    const aria = whole + ' Meter';
+    if (el.drums.getAttribute('aria-label') !== aria) el.drums.setAttribute('aria-label', aria);
+
+    el.dot.classList.toggle('is-on', running);
+    setText(el.statusText, running ? 'Läuft' : S.started ? 'Gestoppt' : 'Bereit');
+    let sp = '';
+    if (running && !known) sp = 'Geschwindigkeit wird gemessen';
+    else if (S.speed != null) sp = fmtSpeed(S.speed) + (S.trust === 'carried' ? ', übernommen' : S.prov ? ', vorläufig' : '');
+    setText(el.speedText, sp);
+
+    const view = computeView(p, known);
+    renderAlert(view, p);
+    renderNext(view, p, known);
+    renderRows(view, p, known);
+    renderTrack(view, p);
+    renderAction(now, est, view);
+
+    const first = view.next || view.sorted[0];
+    setText(el.winExample, first
+      ? 'Beispiel Klebstelle ' + fmtVal(first.eff) + ' m: grün von ' + fmtVal(first.start) + ' bis ' + fmtVal(first.end) + ' m.'
+      : '');
+    el.dirWarn.hidden = !(S.set.fromCore && rollLen() == null);
+    setText(el.jointNote, S.seeded
+      ? 'Diese vier Werte stammen vom Etikett-Foto (Rolle 15000 m). Für eine andere Rolle oben «Reset für neue Rolle» drücken.'
+      : 'Nach jeder Zahl erscheint ein neues Feld. Die ganze Etikett-Zeile geht auch auf einmal: 3710; 4420; 7120; 7920');
+  }
+
+  /* ---------- Start ---------- */
+
+  rebuildRows();
+  showSettings();
+  if (loadNote) notify(loadNote);
+  tick();
+  updateWakeLock();
+  setInterval(tick, 100);
+  window.addEventListener('resize', () => { trackSig = ''; tick(); });
+})();
+</script>
+</body>
+</html>
