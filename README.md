@@ -17,7 +17,10 @@ und keine Installation. Das Fenster muss angeklickt sein, damit die Tasten ankom
 3. Kalibrieren: Wenn der Zähler 100 m zeigt: **Enter**. Wenn er 200 m zeigt: **Enter**.
    Stimmen beide Messungen überein, steht «kalibriert» da; sonst folgt 300 m.
    Die Zahl im Feld bleibt stehen, bis Enter gedrückt wird. Der mitgerechnete Stand verschiebt sie nie.
-4. Maschine steht: **Leertaste**. Läuft sie wieder: **Enter**.
+4. Maschine steht: **Leertaste**. Läuft sie wieder: **Enter**. Die Meter laufen sofort mit der bekannten
+   Geschwindigkeit weiter, und im Feld steht eine feste Marke. Sobald die Maschine wieder auf Geschwindigkeit
+   ist und der Zähler diese Marke zeigt: **Enter**. Damit stimmt der Zählerstand wieder genau. Die
+   Geschwindigkeit bleibt dabei unverändert, das Hochfahren verfälscht sie nicht.
 5. Folienwechsel: Zähler an der Maschine zurückstellen und im Programm **Reset bei Folienwechsel** drücken.
    Der Reset fragt nicht nach. Wurde er versehentlich gedrückt, holt **Rückgängig** alles zurück.
    Ist zur eingetragenen Maschinengeschwindigkeit nichts gemerkt, wird danach neu kalibriert.
@@ -50,8 +53,9 @@ Ecke), bleibt das Wichtigste sichtbar: die Meter, die nächsten Klebstellen mit 
 der Knopf **Reset bei Folienwechsel** und die Enter-Zeile. Der Hinweis füllt das ganze Fenster grün
 und nennt die betroffenen Rollen.
 
-In Chrome und Edge gibt es zusätzlich den Knopf **Mini-Fenster**: ein kleines Fenster, das über
-anderen Programmen sichtbar bleibt.
+In Chrome und Edge auf einem PC öffnet der Knopf **Mini-Fenster** ein kleines Fenster, das über
+anderen Programmen sichtbar bleibt. Auf Tablet oder Handy gibt es das nicht; dort das Browserfenster
+verkleinern (z. B. Pop-up-Ansicht oder geteilter Bildschirm), die Anzeige passt sich an.
 
 ## Wie es rechnet
 

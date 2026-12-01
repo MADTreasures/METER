@@ -109,6 +109,7 @@ kbd {
 /* Kopf */
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; }
 .top .sub { color: var(--muted); font-size: .92rem; }
+.mini-help { flex-basis: 100%; max-width: 70ch; }
 .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .mini-note { max-width: 1320px; margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-weight: 600; }
 
@@ -306,7 +307,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       <p class="sub">Rechnet die Meter mit und leuchtet grün, wenn bei einer Rolle eine Klebstelle kommt.</p>
     </div>
     <div class="top-actions">
-      <button class="btn" id="btnMini" type="button" hidden>Mini-Fenster</button>
+      <button class="btn" id="btnMini" type="button">Mini-Fenster</button>
       <button class="btn btn-fs" id="btnFs" type="button">Vollbild</button>
       <button class="btn btn-reset" id="btnNew" type="button">
         <svg class="reset-ico" viewBox="0 0 64 30" aria-hidden="true" focusable="false">
@@ -318,6 +319,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
         <span>Reset bei Folienwechsel</span>
       </button>
     </div>
+    <p class="small mini-help" id="miniHelp" hidden>Das Mini-Fenster, das über anderen Programmen bleibt, gibt es nur in Chrome oder Edge auf einem PC. Auf Tablet oder Handy stattdessen das Browserfenster verkleinern, zum Beispiel mit der Pop-up-Ansicht oder dem geteilten Bildschirm. Die Anzeige passt sich an und zeigt dann das Wichtigste.</p>
   </header>
 
   <section class="alarm" id="alarm" hidden>
@@ -463,7 +465,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     rolls: $('rolls'), btnAddRoll: $('btnAddRoll'),
     setLead: $('setLead'), setDur: $('setDur'), setStep: $('setStep'), setMax: $('setMax'), setSpeed: $('setSpeed'), setLen: $('setLen'),
     dirStart: $('dirStart'), dirCore: $('dirCore'), dirWarn: $('dirWarn'), winExample: $('winExample'), speedNote: $('speedNote'),
-    btnMini: $('btnMini'), miniNote: $('miniNote'), btnMiniBack: $('btnMiniBack'),
+    btnMini: $('btnMini'), miniHelp: $('miniHelp'), miniNote: $('miniNote'), btnMiniBack: $('btnMiniBack'),
     btnFs: $('btnFs'), btnNew: $('btnNew')
   };
   document.documentElement.lang = 'de';
@@ -706,8 +708,10 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   function start(now) {
     pushHist();
     S.mode = 'running'; S.started = true; S.t0 = now; S.anchor = 'start'; S.base = null;
-    // Ohne bestätigte Geschwindigkeit beginnt das Kalibrieren: feste Marken, eine nach der anderen.
-    if (S.speed == null || !S.conf) setMark(nextAbove(S.pos), 'auto'); else setMark(null);
+    // Ohne bestätigte Geschwindigkeit beginnt das Kalibrieren: feste Marken, eine nach der anderen ('auto').
+    // Mit bekannter Geschwindigkeit laufen die Meter sofort mit; die Marke ('restart') dient dem einmaligen
+    // Abgleich, sobald die Maschine wieder auf Geschwindigkeit ist.
+    setMark(nextAbove(S.pos), (S.speed == null || !S.conf) ? 'auto' : 'restart');
     notify('Folie läuft ab ' + fmtFloor(S.pos) + ' m.');
   }
 
@@ -725,17 +729,23 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   function sync(now) {
     const m = S.mark;
     const auto = S.markBy === 'auto';
-    if (!auto && now < armLock) return false;
+    if (S.markBy === 'user' && now < armLock) return false;
     const prev = { pos: S.pos, t: S.t0, anchor: S.anchor };
     const dist = m - prev.pos;
     const dt = (now - prev.t) / 1000;
     const seg = (dist > 0 && dt >= 1 && prev.anchor !== 'none') ? dist / dt : null;
     const old = S.speed;
 
-    // Kalibrier-Marke viel zu früh gedrückt (Doppeldruck, Probedruck): gar nichts ändern.
-    if (auto && prev.anchor !== 'none' && dist > 0 && dist / Math.max(dt, 0.001) > maxSpeed()) {
-      notify('Zu früh gedrückt? ' + fmtVal(dist) + ' m in ' + Math.round(dt) + ' s wären ' + fmtSpeed(dist / Math.max(dt, 0.001))
+    // Marke viel zu früh gedrückt (Doppeldruck, Probedruck): gar nichts ändern.
+    const implied = dist > 0 ? dist / Math.max(dt, 0.001) : 0;
+    if (auto && prev.anchor !== 'none' && implied > maxSpeed()) {
+      notify('Zu früh gedrückt? ' + fmtVal(dist) + ' m in ' + Math.round(dt) + ' s wären ' + fmtSpeed(implied)
         + ', mehr als die eingestellten ' + fmtVal(S.set.maxSpeed) + ' m/min. Nichts geändert.');
+      return false;
+    }
+    if (S.markBy === 'restart' && old != null && implied > 2 * old) {
+      notify('Zu früh gedrückt? Bis ' + fmtVal(m) + ' m braucht die Folie bei ' + fmtSpeed(old) + ' noch '
+        + fmtEta(Math.max(0, dist / old - dt)) + '. Nichts geändert.');
       return false;
     }
     pushHist();
@@ -760,13 +770,14 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
         S.conf = agree;                            // bestätigt, wenn zwei Messungen übereinstimmen
         if (agree) learned = learn(S.speed, measured);
       } else {
-        // Strecke enthält das Anfahren. Eine bekannte Geschwindigkeit bleibt, wenn sie dazu passt.
-        if (old != null && Math.abs(seg - old) / old <= 0.10) {
-          S.conf = true;
-          if (dist >= 10 * S.set.step) {           // lange Strecke: der Anlauf fällt nicht mehr ins Gewicht
-            S.speed = seg; S.prov = false; S.src = 'measured';
-            learned = learn(seg, dist);
-          }
+        // Strecke enthält das Anfahren (Hochfahren der Maschine) und taugt für die Geschwindigkeit nur als Anhaltspunkt.
+        if (old == null || seg > old * 1.10) {
+          // noch nichts bekannt, oder die Folie lief sicher schneller als angenommen
+          S.speed = seg; S.prov = true; S.conf = false; S.src = 'measured';
+        } else if (S.conf) {
+          // Bestätigte Geschwindigkeit bleibt unverändert: nach dem Anhalten wird nur der Zählerstand gesetzt.
+        } else if (seg >= old * 0.90) {
+          S.conf = true;                           // unbestätigte Geschwindigkeit passt zur Messung
         } else {
           S.speed = seg; S.prov = true; S.conf = false; S.src = 'measured';
         }
@@ -1244,7 +1255,6 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   let fsWasHidden = false;
   let pipOk = false;
   try { pipOk = 'documentPictureInPicture' in window && window.top === window; } catch (e) { pipOk = false; }
-  el.btnMini.hidden = !pipOk;
   function closeMini() {
     if (!pipWin) return;
     const w = pipWin;
@@ -1281,10 +1291,12 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     } catch (e) {
       if (el.wrap.ownerDocument !== document) document.body.insertBefore(el.wrap, el.miniNote);
       pipWin = null;
-      notify('Das Mini-Fenster lässt sich hier nicht öffnen. Bitte das Browserfenster von Hand verkleinern.');
+      el.miniHelp.hidden = false;
     }
   }
-  el.btnMini.addEventListener('click', openMini);
+  el.btnMini.addEventListener('click', () => {
+    if (pipOk) openMini(); else el.miniHelp.hidden = !el.miniHelp.hidden;
+  });
   el.btnMiniBack.addEventListener('click', closeMini);
 
   let wake = null;
@@ -1555,7 +1567,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       pre = 'drücken, sobald die Folie ' + (S.started ? 'wieder ' : '') + 'läuft. Zählerstand jetzt:';
       setVal(fmtFloor(S.pos));
       const m1 = nextAbove(S.pos);
-      if (S.speed != null && S.conf) hint = 'Geschwindigkeit ' + fmtSpeed(S.speed) + ' ist bekannt. Ein Enter genügt.';
+      if (S.speed != null && S.conf) hint = 'Geschwindigkeit ' + fmtSpeed(S.speed) + ' ist bekannt. Nach dem Anlaufen einmal abgleichen, sobald die Maschine auf Geschwindigkeit ist.';
       else if (S.speed != null && S.src === 'scaled') hint = 'Geschwindigkeit etwa ' + fmtSpeed(S.speed) + ', umgerechnet von ' + fmtVal(S.from) + ' Bg/h. Der Enter bei ' + fmtVal(m1) + ' m prüft sie.';
       else if (S.started) hint = 'Maschine steht. Zeigt der Zähler etwas anderes, die Zahl oben korrigieren.';
       else {
@@ -1567,10 +1579,12 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       post = 'zeigt';
       setVal(fmtVal(S.mark));
       const stays = ' Die Zahl bleibt stehen, bis Enter gedrückt wird.';
-      if (S.markBy !== 'auto') hint = 'Abgleich vorgemerkt.' + stays + ' Ändern mit − und + oder durch Eintippen.';
-      else if (S.speed == null) hint = 'Geschwindigkeit wird gemessen (' + fmtClock((now - S.t0) / 1000) + ').' + stays;
-      else if (est != null && est - S.mark > S.set.step) hint = 'Der gerechnete Stand ist an der Marke vorbei. Zeigt der Zähler schon mehr, die Marke mit + anpassen.' + stays;
-      else hint = 'Geschwindigkeit ' + fmtSpeed(S.speed) + ', noch nicht bestätigt. Dieser Enter prüft sie.' + stays;
+      const passed = est != null && est - S.mark > S.set.step;
+      if (S.markBy === 'auto' && S.speed == null) hint = 'Geschwindigkeit wird gemessen (' + fmtClock((now - S.t0) / 1000) + ').' + stays;
+      else if (passed) hint = 'Der gerechnete Stand ist an der Marke vorbei. Zeigt der Zähler schon mehr, die Marke mit + anpassen.' + stays;
+      else if (S.markBy === 'auto') hint = 'Geschwindigkeit ' + fmtSpeed(S.speed) + ', noch nicht bestätigt. Dieser Enter prüft sie.' + stays;
+      else if (S.markBy === 'restart') hint = 'Einmal abgleichen, sobald die Maschine auf Geschwindigkeit ist. Danach stimmen die Meter wieder genau.' + stays;
+      else hint = 'Abgleich vorgemerkt.' + stays + ' Ändern mit − und + oder durch Eintippen.';
     } else {
       pre = 'drücken, um nachzugleichen. ' + (S.conf ? 'Kalibriert, die Meter laufen mit.' : 'Die Geschwindigkeit ist noch nicht bestätigt.');
       const nx = view.sorted.find((x) => x.status === 'pending');
