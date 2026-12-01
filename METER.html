@@ -103,7 +103,6 @@ kbd {
 .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; }
 .top .sub { color: var(--muted); font-size: .92rem; }
 .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
 .mini-note { max-width: 1320px; margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-weight: 600; }
 
 /* Naht-Banner: Schrift richtet sich nach Fensterbreite und -höhe */
@@ -303,11 +302,6 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       <button class="btn" id="btnMini" type="button" hidden>Mini-Fenster</button>
       <button class="btn btn-fs" id="btnFs" type="button">Vollbild</button>
       <button class="btn" id="btnNew" type="button">Reset bei Folienwechsel</button>
-      <span class="confirm" id="newConfirm" hidden>
-        Zähler auf 0 stellen und alle Klebstellen leeren?
-        <button class="btn" id="btnNewYes" type="button">Ja, Reset</button>
-        <button class="btn" id="btnNewNo" type="button">Abbrechen</button>
-      </span>
     </div>
   </header>
 
@@ -455,7 +449,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     setLead: $('setLead'), setDur: $('setDur'), setStep: $('setStep'), setMax: $('setMax'), setSpeed: $('setSpeed'), setLen: $('setLen'),
     dirStart: $('dirStart'), dirCore: $('dirCore'), dirWarn: $('dirWarn'), winExample: $('winExample'), speedNote: $('speedNote'),
     btnMini: $('btnMini'), miniNote: $('miniNote'), btnMiniBack: $('btnMiniBack'),
-    btnFs: $('btnFs'), btnNew: $('btnNew'), newConfirm: $('newConfirm'), btnNewYes: $('btnNewYes'), btnNewNo: $('btnNewNo')
+    btnFs: $('btnFs'), btnNew: $('btnNew')
   };
   document.documentElement.lang = 'de';
 
@@ -793,7 +787,13 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   function undo() {
     const snap = hist.pop();
     if (!snap) return;
-    Object.assign(S, snap);
+    if (snap.full) {
+      S = JSON.parse(snap.full);                 // Reset zurücknehmen: Rollen, Klebstellen und Zählerstand wie vorher
+      rebuildRolls();
+      showSettings();
+    } else {
+      Object.assign(S, snap);
+    }
     notify('Letzter Schritt rückgängig gemacht.');
     afterChange();
   }
@@ -828,6 +828,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   // Rollenwechsel: Zähler auf 0, alle Klebstellen leer, Anzahl Rollen bleibt. Die Geschwindigkeit kommt aus dem
   // Gemerkten zur eingetragenen Maschinengeschwindigkeit; gibt es dazu nichts, wird neu kalibriert.
   function resetAll() {
+    const before = JSON.stringify(S);            // ganzer Stand, damit «Rückgängig» den Reset zurücknehmen kann
     hist.length = 0;
     S.rolls = S.rolls.map(() => mkRoll([]));
     renumber(S);
@@ -836,7 +837,8 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     setMark(null);
     adoptLearned();
     rebuildRolls();
-    notify('Reset: Zähler auf 0. Klebstellen der neuen Rollen vom Etikett eintragen.');
+    hist.push({ full: before });
+    notify('Reset: Zähler auf 0, Klebstellen leer. Versehentlich gedrückt? «Rückgängig» holt alles zurück.');
     afterChange();
     focusJoint(S.rolls[0].joints[0].id);
   }
@@ -1208,16 +1210,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
 
   /* ---------- Kopf: Reset, Vollbild, Mini-Fenster, Bildschirm wach halten ---------- */
 
-  let confirmTimer = 0;
-  function showConfirm(on) {
-    clearTimeout(confirmTimer);
-    el.btnNew.hidden = on;
-    el.newConfirm.hidden = !on;
-    if (on) confirmTimer = setTimeout(() => showConfirm(false), 8000);
-  }
-  el.btnNew.addEventListener('click', () => showConfirm(true));
-  el.btnNewNo.addEventListener('click', () => showConfirm(false));
-  el.btnNewYes.addEventListener('click', () => { showConfirm(false); resetAll(); });
+  el.btnNew.addEventListener('click', resetAll);   // ohne Rückfrage; «Rückgängig» holt alles zurück
 
   if (!document.fullscreenEnabled) el.btnFs.hidden = true;
   el.btnFs.addEventListener('click', () => {

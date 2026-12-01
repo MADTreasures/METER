@@ -19,7 +19,8 @@ und keine Installation. Das Fenster muss angeklickt sein, damit die Tasten ankom
    Die Zahl im Feld bleibt stehen, bis Enter gedrückt wird. Der mitgerechnete Stand verschiebt sie nie.
 4. Maschine steht: **Leertaste**. Läuft sie wieder: **Enter**.
 5. Folienwechsel: Zähler an der Maschine zurückstellen und im Programm **Reset bei Folienwechsel** drücken.
-   Danach wird neu kalibriert.
+   Der Reset fragt nicht nach. Wurde er versehentlich gedrückt, holt **Rückgängig** alles zurück.
+   Ist zur eingetragenen Maschinengeschwindigkeit nichts gemerkt, wird danach neu kalibriert.
 
 Nachgleichen unterwegs: **Enter** merkt die nächste volle Hundert vor (mit − und + oder durch Eintippen
 änderbar). Nochmals **Enter**, wenn der Zähler diese Zahl zeigt.
