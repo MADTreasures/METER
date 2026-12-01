@@ -185,7 +185,10 @@ kbd {
   font: 700 1.2em/1.1 var(--font-display); font-variant-numeric: tabular-nums;
   background: var(--field); border: 2px solid var(--ink); border-radius: 8px;
 }
-.val.is-pinned { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.step-btn {
+  width: 1.55em; height: 1.55em; margin-inline: .15em; padding: 0; vertical-align: middle;
+  font: 700 1em/1 var(--font-display); background: var(--panel); border: 2px solid var(--ink); border-radius: 8px;
+}
 .act-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .hint { flex: 1 1 24ch; min-width: 0; color: var(--muted); }
 .hint.is-urgent { color: var(--ink); font-weight: 700; }
@@ -329,13 +332,14 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       <button class="keycap-main" id="btnMain" type="button">Enter <span aria-hidden="true">⏎</span></button>
       <p class="act-text">
         <span id="actPre">drücken, sobald die Folie läuft. Zählerstand jetzt:</span>
-        <span class="val-wrap"><input class="val" id="valInput" type="text" inputmode="decimal" autocomplete="off" aria-label="Zählerstand jetzt in Metern" value="0"> m</span>
+        <span class="val-wrap" id="valWrap"><button class="step-btn" id="btnMarkDown" type="button" aria-label="Marke einen Schritt tiefer" hidden>−</button><input class="val" id="valInput" type="text" inputmode="decimal" autocomplete="off" aria-label="Zählerstand jetzt in Metern" value="0"><button class="step-btn" id="btnMarkUp" type="button" aria-label="Marke einen Schritt höher" hidden>+</button> m</span>
         <span id="actPost"></span>
       </p>
     </div>
     <div class="act-sub">
       <p class="hint" id="hint"></p>
-      <button class="btn-link" id="btnUnpin" type="button" hidden>wieder automatisch</button>
+      <button class="btn-link" id="btnUnpin" type="button" hidden>Abgleich verwerfen</button>
+      <button class="btn-link" id="btnRecal" type="button" hidden>Geschwindigkeit neu messen</button>
       <button class="btn" id="btnStop" type="button" disabled><kbd>Leertaste</kbd> Maschine steht</button>
       <button class="btn" id="btnUndo" type="button" disabled>Rückgängig</button>
     </div>
@@ -366,6 +370,10 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
         <div class="set-row">
           <label for="setStep">Abgleich alle</label>
           <span class="set-in"><input id="setStep" type="text" inputmode="decimal" autocomplete="off"> m auf dem Zähler</span>
+        </div>
+        <div class="set-row">
+          <label for="setMax">Höchstens</label>
+          <span class="set-in"><input id="setMax" type="text" inputmode="decimal" autocomplete="off"> m/min <span class="small">Schnellere Messungen gelten als zu früh gedrückt.</span></span>
         </div>
       </div>
       <div class="set-col">
@@ -402,10 +410,9 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
 
   const KEY = 'nahtwarner.v1';
   const TITLE = 'METER';
-  const MAX_SPEED = 30;                 // m/s; alles darüber gilt als Fehldruck
   const LOCKOUT_MS = 700;               // Schutz gegen Doppeldruck
   const STALE_MS = 8 * 3600 * 1000;     // ältere laufende Sitzungen werden beim Öffnen gestoppt
-  const RUN_FIELDS = ['mode', 'started', 'pos', 't0', 'anchor', 'speed', 'trust', 'prov', 'base', 'explicit', 'pinned'];
+  const RUN_FIELDS = ['mode', 'started', 'pos', 't0', 'anchor', 'speed', 'conf', 'prov', 'base', 'mark', 'markBy'];
 
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -417,9 +424,10 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     alarmSub: $('alarmSub'), btnSeen: $('btnSeen'),
     lanes: $('lanes'), trackEnd: $('trackEnd'), trackRest: $('trackRest'),
     action: $('action'), btnMain: $('btnMain'), actPre: $('actPre'), actPost: $('actPost'), val: $('valInput'),
-    hint: $('hint'), btnUnpin: $('btnUnpin'), btnStop: $('btnStop'), btnUndo: $('btnUndo'), notice: $('notice'),
+    hint: $('hint'), btnUnpin: $('btnUnpin'), btnRecal: $('btnRecal'), valWrap: $('valWrap'),
+    btnMarkDown: $('btnMarkDown'), btnMarkUp: $('btnMarkUp'), btnStop: $('btnStop'), btnUndo: $('btnUndo'), notice: $('notice'),
     rolls: $('rolls'), btnAddRoll: $('btnAddRoll'),
-    setLead: $('setLead'), setDur: $('setDur'), setStep: $('setStep'), setSpeed: $('setSpeed'), setLen: $('setLen'),
+    setLead: $('setLead'), setDur: $('setDur'), setStep: $('setStep'), setMax: $('setMax'), setSpeed: $('setSpeed'), setLen: $('setLen'),
     dirStart: $('dirStart'), dirCore: $('dirCore'), dirWarn: $('dirWarn'), winExample: $('winExample'), speedNote: $('speedNote'),
     btnMini: $('btnMini'), miniNote: $('miniNote'), btnMiniBack: $('btnMiniBack'),
     btnFs: $('btnFs'), btnNew: $('btnNew'), newConfirm: $('newConfirm'), btnNewYes: $('btnNewYes'), btnNewNo: $('btnNewNo')
@@ -440,21 +448,21 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   }
   function freshState() {
     const s = {
-      v: 2,
+      v: 3,
       rolls: [mkRoll([]), mkRoll([]), mkRoll([]), mkRoll([]), mkRoll([]), mkRoll([])],   // sechs leere Rollen
       nextId: 1,
       mode: 'stopped',      // 'stopped' | 'running'
       started: false,       // seit dem letzten Reset schon einmal gelaufen
       pos: 0,               // Meter beim letzten Abgleich
       t0: null,             // Zeitpunkt des letzten Abgleichs (ms)
-      anchor: 'start',      // 'start' = Anfahren, 'mark' = Abgleich bei laufender Folie
+      anchor: 'start',      // 'start' = Anfahren, 'mark' = Abgleich bei laufender Folie, 'none' = kein gültiger Bezug
       speed: null,          // m/s
-      trust: 'none',        // 'none' | 'carried' (übernommen/von Hand) | 'measured'
+      conf: false,          // Geschwindigkeit bestätigt: zwei Messungen stimmen überein (oder von Hand gesetzt)
       prov: false,          // Geschwindigkeit enthält noch den Anlauf
       base: null,           // erster sauberer Abgleich seit dem Anfahren, für die lange Messstrecke
-      explicit: null,       // fest vorgegebene nächste Abgleich-Marke
-      pinned: null,         // von Hand eingetippte Abgleich-Marke
-      set: { lead: 50, dur: 100, step: 100, rollLen: 15000, fromCore: false }
+      mark: null,           // Zählerstand, auf den der nächste Enter setzt. Ändert sich nie von selbst.
+      markBy: null,         // 'auto' = Kalibrier-Marke in fester Folge, 'user' = vorgemerkt oder eingetippt
+      set: { lead: 50, dur: 100, step: 100, maxSpeed: 600, rollLen: 15000, fromCore: false }
     };
     renumber(s);
     return s;
@@ -465,7 +473,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     let s = freshState();
     try {
       const o = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (o && (o.v === 1 || o.v === 2)) {
+      if (o && (o.v === 1 || o.v === 2 || o.v === 3)) {
         const set = Object.assign(s.set, o.set || {});
         let rolls = s.rolls;
         if (o.seeded) rolls = s.rolls;                          // frühere Beispielwerte nicht übernehmen
@@ -474,7 +482,14 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
         s = Object.assign(s, o);
         delete s.joints;
         delete s.seeded;
-        s.v = 2;
+        if (o.v !== 3) {
+          // Stand einer früheren Fassung: Rollen und Zählerstand bleiben, die Geschwindigkeit wird neu gemessen.
+          delete s.trust; delete s.explicit; delete s.pinned;
+          s.mode = 'stopped'; s.t0 = null; s.anchor = 'start'; s.speed = null; s.conf = false; s.prov = false;
+          s.base = null; s.mark = null; s.markBy = null;
+          if (o.speed != null) loadNote = 'Programm aktualisiert. Die Geschwindigkeit wird beim nächsten Lauf neu gemessen.';
+        }
+        s.v = 3;
         s.set = set;
         s.rolls = rolls;
       }
@@ -488,10 +503,11 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     if (!s.rolls.length) s.rolls = [mkRoll([])];
     renumber(s);
     if (typeof s.pos !== 'number' || !Number.isFinite(s.pos)) s.pos = 0;
+    if (typeof s.speed !== 'number' || !(s.speed > 0) || s.speed * 60 > s.set.maxSpeed) { s.speed = null; s.conf = false; }
     if (s.mode === 'running') {
       const age = Date.now() - s.t0;
       if (typeof s.t0 !== 'number' || !(age >= 0) || age > STALE_MS) {
-        s.mode = 'stopped'; s.t0 = null; s.explicit = null; s.pinned = null;
+        s.mode = 'stopped'; s.t0 = null; s.mark = null; s.markBy = null;
         loadNote = 'Die letzte Sitzung war zu alt und wurde gestoppt. Zählerstand bitte prüfen.';
       } else {
         loadNote = 'Seite neu geöffnet. Die Meter wurden aus der gespeicherten Zeit weitergerechnet.';
@@ -548,6 +564,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     if (S.speed == null) return null;            // läuft, aber Geschwindigkeit noch unbekannt
     return S.pos + S.speed * (now - S.t0) / 1000;
   }
+  const maxSpeed = () => S.set.maxSpeed / 60;    // m/s
 
   // Nächste Marke oberhalb von p, mindestens einen halben Schritt entfernt (sonst misst man fast nur den Anlauf).
   function nextAbove(p) {
@@ -557,72 +574,85 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     return t;
   }
 
-  // Auf welchen Zählerstand setzt der nächste Enter?
-  // Die Marke bleibt bis 40 % eines Schritts nach dem Durchlauf stehen, damit ein leicht
-  // vorauseilender Schätzwert nicht zur falschen Hunderterstelle springt.
-  function target(now) {
-    if (S.pinned != null) return { v: S.pinned, kind: 'pinned' };
-    const est = estimate(now);
-    const s = S.set.step;
-    if (est == null) return { v: S.explicit != null ? S.explicit : nextAbove(S.pos), kind: 'explicit' };
-    if (S.explicit != null && est <= S.explicit + 0.4 * s) return { v: S.explicit, kind: 'explicit' };
-    const raw = Math.ceil((est - 0.4 * s) / s - 1e-9) * s;
-    if (S.anchor === 'mark' && raw <= S.pos + 1e-6) return { v: raw + s, kind: 'auto', early: true };
-    return { v: raw, kind: 'auto' };
-  }
+  // Die Marke ist der Zählerstand, auf den der nächste Enter setzt. Sie bleibt stehen, bis Enter
+  // gedrückt oder sie von Hand geändert wird. Der mitgerechnete Stand verschiebt sie nie.
+  function setMark(v, by) { S.mark = v; S.markBy = v == null ? null : by; }
 
   function start(now) {
     pushHist();
-    S.mode = 'running'; S.started = true; S.t0 = now; S.anchor = 'start'; S.base = null; S.pinned = null;
-    S.explicit = (S.trust === 'measured' && S.speed != null) ? null : nextAbove(S.pos);
+    S.mode = 'running'; S.started = true; S.t0 = now; S.anchor = 'start'; S.base = null;
+    // Ohne bestätigte Geschwindigkeit beginnt das Kalibrieren: feste Marken, eine nach der anderen.
+    if (S.speed == null || !S.conf) setMark(nextAbove(S.pos), 'auto'); else setMark(null);
     notify('Folie läuft ab ' + fmtFloor(S.pos) + ' m.');
   }
 
-  function sync(now) {
-    const tg = target(now);
-    if (tg.early) {
-      notify('Bei ' + fmtVal(S.pos) + ' m ist schon abgeglichen. Nächster Abgleich bei ' + fmtVal(tg.v) + ' m.');
-      return;
-    }
-    const prev = { pos: S.pos, t: S.t0, anchor: S.anchor };
-    const dist = tg.v - prev.pos;
-    const dt = (now - prev.t) / 1000;
-    const old = S.speed;
-    let extra = '';
+  // Abgleich vormerken: die nächste volle Marke nach dem berechneten Stand.
+  let armLock = 0;
+  function armNext(now) {
     pushHist();
+    const est = estimate(now);
+    const s = S.set.step;
+    setMark(est == null ? nextAbove(S.pos) : Math.ceil((est + 0.25 * s) / s) * s, 'user');
+    armLock = now + 2500;                          // ein zweiter Enter direkt danach zählt nicht
+    notify('Abgleich vorgemerkt bei ' + fmtVal(S.mark) + ' m. Enter drücken, wenn der Zähler das zeigt.');
+  }
 
-    if (dist > 0 && dt >= 1) {
-      const seg = dist / dt;
-      if (seg > MAX_SPEED) {
-        extra = ' Die Geschwindigkeit wäre unglaubwürdig hoch und wurde nicht übernommen.';
-      } else if (prev.anchor === 'mark' && S.base) {
-        // Saubere Strecke bei laufender Folie. Solange sie zur langen Messstrecke passt, zählt die lange.
-        const long = (tg.v - S.base.pos) / ((now - S.base.t) / 1000);
-        if (long > 0 && Math.abs(seg - long) / long <= 0.04) {
+  function sync(now) {
+    const m = S.mark;
+    const auto = S.markBy === 'auto';
+    if (!auto && now < armLock) return false;
+    const prev = { pos: S.pos, t: S.t0, anchor: S.anchor };
+    const dist = m - prev.pos;
+    const dt = (now - prev.t) / 1000;
+    const seg = (dist > 0 && dt >= 1 && prev.anchor !== 'none') ? dist / dt : null;
+    const old = S.speed;
+
+    // Kalibrier-Marke viel zu früh gedrückt (Doppeldruck, Probedruck): gar nichts ändern.
+    if (auto && prev.anchor !== 'none' && dist > 0 && dist / Math.max(dt, 0.001) > maxSpeed()) {
+      notify('Zu früh gedrückt? ' + fmtVal(dist) + ' m in ' + Math.round(dt) + ' s wären ' + fmtSpeed(dist / Math.max(dt, 0.001))
+        + ', mehr als die eingestellten ' + fmtVal(S.set.maxSpeed) + ' m/min. Nichts geändert.');
+      return false;
+    }
+    pushHist();
+    let extra = '';
+    if (seg != null) {
+      if (seg > maxSpeed()) {
+        extra = ' Die Geschwindigkeit wäre unglaubwürdig hoch (' + fmtSpeed(seg) + ') und wurde nicht übernommen.';
+      } else if (prev.anchor === 'mark') {
+        // Saubere Strecke bei laufender Folie. Passt sie zur langen Messstrecke, zählt die lange.
+        const agree = old != null && Math.abs(seg - old) / old <= 0.10;
+        const long = S.base ? (m - S.base.pos) / ((now - S.base.t) / 1000) : null;
+        if (long != null && long > 0 && Math.abs(seg - long) / long <= 0.04) {
           S.speed = long;
         } else {
           S.speed = seg;
           S.base = { pos: prev.pos, t: prev.t };
         }
-        S.trust = 'measured'; S.prov = false;
+        S.prov = false;
+        S.conf = agree;                            // bestätigt, wenn zwei Messungen übereinstimmen
       } else {
         // Strecke enthält das Anfahren. Eine bekannte Geschwindigkeit bleibt, wenn sie dazu passt.
-        if (old == null || Math.abs(seg - old) / old > 0.10) { S.speed = seg; S.prov = true; }
-        S.trust = 'measured';
+        if (old != null && Math.abs(seg - old) / old <= 0.10) {
+          S.conf = true;
+        } else {
+          S.speed = seg; S.prov = true; S.conf = false;
+        }
         S.base = null;
       }
     }
 
-    S.pos = tg.v; S.t0 = now; S.anchor = 'mark'; S.explicit = null; S.pinned = null;
-    if (!S.base || dist <= 0) S.base = { pos: tg.v, t: now };
+    S.pos = m; S.t0 = now; S.anchor = 'mark';
+    if (!S.base || dist <= 0) S.base = { pos: m, t: now };
+    // Bestätigt: keine Marke mehr, die Meter laufen mit. Sonst folgt die nächste feste Marke.
+    if (S.speed != null && S.conf) setMark(null); else setMark(m + S.set.step, 'auto');
 
-    let msg = 'Abgeglichen bei ' + fmtVal(tg.v) + ' m.';
+    let msg = 'Abgeglichen bei ' + fmtVal(m) + ' m.';
     if (S.speed != null) {
-      msg += ' Geschwindigkeit ' + fmtSpeed(S.speed);
-      if (old != null && Math.abs(S.speed - old) / old > 0.10) msg += ' (vorher ' + fmtSpeed(old) + ')';
-      msg += '.';
+      msg += ' Geschwindigkeit ' + fmtSpeed(S.speed) + (S.conf ? ', bestätigt.' : ', noch nicht bestätigt.');
+      if (old != null && Math.abs(S.speed - old) / old > 0.10) msg += ' Vorher ' + fmtSpeed(old) + '.';
     }
     notify(msg + extra);
+    return true;
   }
 
   function stop(now) {
@@ -630,7 +660,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     const est = estimate(now);
     const unknown = est == null;
     if (!unknown) S.pos = est;
-    S.mode = 'stopped'; S.t0 = null; S.explicit = null; S.pinned = null;
+    S.mode = 'stopped'; S.t0 = null; setMark(null);
     notify(unknown
       ? 'Gestoppt, bevor die Geschwindigkeit gemessen war. Zählerstand bitte eintragen.'
       : 'Gestoppt bei ' + fmtFloor(S.pos) + ' m.');
@@ -648,19 +678,37 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     pushHist();
     const now = Date.now();
     if (S.mode === 'running' && S.speed != null) { S.pos = estimate(now); S.t0 = now; S.anchor = 'start'; }
-    S.speed = mps; S.trust = 'carried'; S.prov = false; S.base = null;
+    S.speed = mps; S.conf = true; S.prov = false; S.base = null;
+    if (S.mode === 'running') setMark(null);
     notify('Geschwindigkeit von Hand gesetzt: ' + fmtSpeed(mps) + '.');
     afterChange();
   }
 
-  // Rollenwechsel: Zähler auf 0, alle Klebstellen leer, Anzahl Rollen bleibt.
+  // Geschwindigkeit verwerfen und mit den nächsten Enter-Drücken neu messen.
+  function remeasure() {
+    pushHist();
+    const now = Date.now();
+    if (S.mode === 'running') {
+      const est = estimate(now);
+      if (est != null) S.pos = est;
+      S.t0 = now; S.anchor = 'none'; S.base = null;
+      S.speed = null; S.conf = false; S.prov = false;
+      setMark(nextAbove(S.pos), 'auto');
+    } else {
+      S.speed = null; S.conf = false; S.prov = false;
+    }
+    notify('Geschwindigkeit gelöscht. Sie wird mit den nächsten Enter-Drücken neu gemessen.');
+    afterChange();
+  }
+
+  // Rollenwechsel: Zähler auf 0, alle Klebstellen leer, Anzahl Rollen bleibt, Geschwindigkeit wird neu gemessen.
   function resetAll() {
     hist.length = 0;
     S.rolls = S.rolls.map(() => mkRoll([]));
     renumber(S);
     S.mode = 'stopped'; S.started = false; S.pos = 0; S.t0 = null; S.anchor = 'start';
-    S.trust = S.speed != null ? 'carried' : 'none'; S.prov = false;
-    S.base = null; S.explicit = null; S.pinned = null;
+    S.speed = null; S.conf = false; S.prov = false; S.base = null;
+    setMark(null);
     rebuildRolls();
     notify('Reset: Zähler auf 0. Klebstellen der neuen Rollen vom Etikett eintragen.');
     afterChange();
@@ -679,9 +727,14 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   function mainAction() {
     const now = guard();
     if (now == null) return;
-    if (S.mode === 'stopped') start(now); else sync(now);
-    el.action.classList.add('is-hit');
-    setTimeout(() => el.action.classList.remove('is-hit'), 260);
+    let ok = true;
+    if (S.mode === 'stopped') start(now);
+    else if (S.mark == null) armNext(now);         // kalibriert: erster Enter merkt den Abgleich vor
+    else ok = sync(now);
+    if (ok) {
+      el.action.classList.add('is-hit');
+      setTimeout(() => el.action.classList.remove('is-hit'), 260);
+    }
     afterChange();
   }
   function stopAction() {
@@ -731,7 +784,19 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   el.btnMain.addEventListener('click', mainAction);
   el.btnStop.addEventListener('click', stopAction);
   el.btnUndo.addEventListener('click', undo);
-  el.btnUnpin.addEventListener('click', () => { S.pinned = null; afterChange(); });
+  el.btnUnpin.addEventListener('click', () => { pushHist(); setMark(null); afterChange(); });
+  el.btnRecal.addEventListener('click', remeasure);
+  function stepMark(dir) {
+    if (S.mode !== 'running' || S.mark == null) return;
+    const v = S.mark + dir * S.set.step;
+    if (v <= 0) return;
+    pushHist();
+    setMark(v, 'user');
+    lastVal = null;
+    afterChange();
+  }
+  el.btnMarkDown.addEventListener('click', () => stepMark(-1));
+  el.btnMarkUp.addEventListener('click', () => stepMark(1));
   el.btnSeen.addEventListener('click', () => {
     if (activeJoint) { activeJoint.done = true; afterChange(); }
   });
@@ -754,7 +819,8 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       if (S.mode === 'stopped') {
         if (v != null && v !== S.pos) { pushHist(); S.pos = v; notify('Zählerstand gesetzt: ' + fmtVal(v) + ' m.'); }
       } else {
-        S.pinned = v;                              // leer = wieder automatisch
+        pushHist();
+        setMark(v, 'user');                        // eingetippte Marke; leer = keine Marke
       }
       valEdited = false;
     }
@@ -929,6 +995,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     el.setLead.value = fmtVal(S.set.lead);
     el.setDur.value = fmtVal(S.set.dur);
     el.setStep.value = fmtVal(S.set.step);
+    el.setMax.value = fmtVal(S.set.maxSpeed);
     el.setLen.value = rollLen() != null ? fmtVal(S.set.rollLen) : '';
     el.dirStart.checked = !S.set.fromCore;
     el.dirCore.checked = !!S.set.fromCore;
@@ -952,6 +1019,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   bindSetting(el.setLead, 'lead', 0, false);
   bindSetting(el.setDur, 'dur', 1, false);
   bindSetting(el.setStep, 'step', 1, false);
+  bindSetting(el.setMax, 'maxSpeed', 1, false);
   bindSetting(el.setLen, 'rollLen', 1, true);
   [el.dirStart, el.dirCore].forEach((r) => r.addEventListener('change', () => {
     S.set.fromCore = el.dirCore.checked;
@@ -974,7 +1042,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   el.setSpeed.addEventListener('blur', () => {
     if (speedEdited) {
       const v = parseNum(el.setSpeed.value);
-      if (v != null && v > 0 && v / 60 <= MAX_SPEED) setManualSpeed(v / 60);
+      if (v != null && v > 0 && v <= S.set.maxSpeed) setManualSpeed(v / 60);
       speedEdited = false;
     }
     lastSpeedShown = null;
@@ -1266,40 +1334,44 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   let lastSpeedShown = null;
   function renderAction(now, est, view) {
     const running = S.mode === 'running';
+    const hasMark = running && S.mark != null;
     const doc = hostDoc();
     el.btnStop.disabled = !running;
     el.btnUndo.disabled = hist.length === 0;
-    el.btnUnpin.hidden = !(running && S.pinned != null);
-    el.val.classList.toggle('is-pinned', running && S.pinned != null);
+    el.valWrap.hidden = running && !hasMark;
+    el.btnMarkDown.hidden = !hasMark;
+    el.btnMarkUp.hidden = !hasMark;
+    el.btnUnpin.hidden = !(hasMark && S.conf);
+    el.btnRecal.hidden = S.speed == null;
+    let pre;
+    let post = '';
     let hint;
     let urgent = false;
 
     if (!running) {
-      setText(el.actPre, 'drücken, sobald die Folie ' + (S.started ? 'wieder ' : '') + 'läuft. Zählerstand jetzt:');
-      setText(el.actPost, '');
+      pre = 'drücken, sobald die Folie ' + (S.started ? 'wieder ' : '') + 'läuft. Zählerstand jetzt:';
       setVal(fmtFloor(S.pos));
-      if (S.started) hint = 'Maschine steht. Zeigt der Zähler etwas anderes, die Zahl oben korrigieren.';
-      else if (S.speed != null) hint = 'Geschwindigkeit vom letzten Lauf: ' + fmtSpeed(S.speed) + '. Der Enter bei ' + fmtVal(nextAbove(S.pos)) + ' m prüft sie.';
-      else hint = 'Danach nochmals Enter, wenn der Zähler ' + fmtVal(nextAbove(S.pos)) + ' m zeigt. So wird die Geschwindigkeit gemessen.';
+      const m1 = nextAbove(S.pos);
+      if (S.speed != null && S.conf) hint = 'Geschwindigkeit ' + fmtSpeed(S.speed) + ' ist bekannt. Ein Enter genügt.';
+      else if (S.started) hint = 'Maschine steht. Zeigt der Zähler etwas anderes, die Zahl oben korrigieren.';
+      else hint = 'Danach Enter bei ' + fmtVal(m1) + ' m und nochmals bei ' + fmtVal(m1 + S.set.step) + ' m auf dem Zähler. So wird die Geschwindigkeit gemessen.';
+    } else if (hasMark) {
+      pre = 'drücken, wenn der Zähler';
+      post = 'zeigt';
+      setVal(fmtVal(S.mark));
+      const stays = ' Die Zahl bleibt stehen, bis Enter gedrückt wird.';
+      if (S.markBy !== 'auto') hint = 'Abgleich vorgemerkt.' + stays + ' Ändern mit − und + oder durch Eintippen.';
+      else if (S.speed == null) hint = 'Geschwindigkeit wird gemessen (' + fmtClock((now - S.t0) / 1000) + ').' + stays;
+      else if (est != null && est - S.mark > S.set.step) hint = 'Der gerechnete Stand ist an der Marke vorbei. Zeigt der Zähler schon mehr, die Marke mit + anpassen.' + stays;
+      else hint = 'Geschwindigkeit ' + fmtSpeed(S.speed) + ', noch nicht bestätigt. Dieser Enter prüft sie.' + stays;
     } else {
-      const tg = target(now);
-      setText(el.actPre, 'drücken, wenn der Zähler');
-      setText(el.actPost, 'zeigt');
-      setVal(fmtVal(tg.v));
+      pre = 'drücken, um nachzugleichen. ' + (S.conf ? 'Kalibriert, die Meter laufen mit.' : 'Die Geschwindigkeit ist noch nicht bestätigt.');
       const nx = view.sorted.find((x) => x.status === 'pending');
-      if (est == null) {
-        hint = 'Geschwindigkeit wird gemessen (' + fmtClock((now - S.t0) / 1000) + '). Die Nahtwarnung beginnt nach diesem Enter.';
-      } else if (tg.kind === 'pinned') {
-        hint = 'Fester Wert von Hand. Er gilt für den nächsten Enter.';
-      } else if (tg.kind === 'explicit') {
-        hint = 'Geschwindigkeit übernommen (' + fmtSpeed(S.speed) + '). Dieser Enter prüft sie.';
-      } else if (S.prov) {
-        hint = 'Für eine genauere Geschwindigkeit bei ' + fmtVal(tg.v) + ' m nochmals Enter drücken.';
-      } else if (nx && nx.start - est < 3 * S.set.step && tg.v < nx.start && (S.anchor === 'start' || nx.start - S.pos > S.set.step)) {
-        hint = 'Klebstelle Rolle ' + nx.no + ' in ' + Math.ceil(nx.eff - est) + ' m. Jetzt nochmals abgleichen.';
+      if (nx && est != null && nx.start - est < 3 * S.set.step && (S.anchor !== 'mark' || nx.start - S.pos > S.set.step)) {
+        hint = 'Klebstelle Rolle ' + nx.no + ' in ' + Math.ceil(nx.eff - est) + ' m. Vorher nachgleichen: Enter.';
         urgent = true;
       } else {
-        hint = 'Abgleichen geht jederzeit. Anderer Zählerstand: Zahl anklicken, eintippen, mit Enter bestätigen.';
+        hint = 'Enter zeigt die nächste Marke. Sie bleibt stehen, bis der Zähler sie erreicht und nochmals Enter gedrückt wird.';
       }
     }
     // Rollenende: beim Wechsel braucht auch das Programm einen Reset.
@@ -1317,6 +1389,8 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     }
     el.action.classList.toggle('is-busy', busy);
     el.btnNew.classList.toggle('is-due', atEnd);
+    setText(el.actPre, pre);
+    setText(el.actPost, post);
     setText(el.hint, hint);
     el.hint.classList.toggle('is-urgent', urgent);
     el.val.setAttribute('aria-label', running ? 'Zählerstand beim nächsten Enter in Metern' : 'Zählerstand jetzt in Metern');
@@ -1325,7 +1399,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       const shown = S.speed != null ? (S.speed * 60).toFixed(1) : '';
       if (shown !== lastSpeedShown) { lastSpeedShown = shown; el.setSpeed.value = shown; }
     }
-    setText(el.speedNote, S.speed == null ? 'wird gemessen' : S.trust === 'carried' ? 'übernommen' : S.prov ? 'vorläufig' : 'gemessen');
+    setText(el.speedNote, S.speed == null ? 'wird gemessen' : S.conf ? 'kalibriert' : 'noch nicht bestätigt');
   }
 
   function tick() {
@@ -1334,7 +1408,6 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     const known = est != null;
     const p = known ? est : S.pos;
     const running = S.mode === 'running';
-
     const whole = Math.floor(p + 1e-6);
     const digits = String(whole % 1000000).padStart(6, '0');
     for (let i = 0; i < 6; i++) setText(el.drum[i], digits[i]);
@@ -1346,7 +1419,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     setText(el.statusText, running ? 'Läuft' : S.started ? 'Gestoppt' : 'Bereit');
     let sp = '';
     if (running && !known) sp = 'Geschwindigkeit wird gemessen';
-    else if (S.speed != null) sp = fmtSpeed(S.speed) + (S.trust === 'carried' ? ', übernommen' : S.prov ? ', vorläufig' : '');
+    else if (S.speed != null) sp = fmtSpeed(S.speed) + (S.conf ? ', kalibriert' : ', noch nicht bestätigt');
     setText(el.speedText, sp);
 
     const view = computeView(p, known);
