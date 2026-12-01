@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <title>METER</title>
-<style>
-/* Layout: ein Instrumentenbrett. Oben Zählwerk und nächste Klebstelle, darunter die Rolle als Leiste,
-   dann die Enter-Zeile als einzige hervorgehobene Bedienfläche, zuletzt Klebstellen und Einstellungen.
-   Grün ist allein dem Naht-Hinweis vorbehalten. Keine Netz-Abhängigkeiten: läuft per Doppelklick. */
+<style id="meterStyle">
+/* Layout: ein Instrumentenbrett. Oben Zählwerk und nächste Klebstelle, darunter die Rollen als Bahnen,
+   dann die Enter-Zeile als einzige hervorgehobene Bedienfläche, zuletzt die Klebstellen je Rolle.
+   Alle grossen Anzeigen richten sich nach Fensterbreite UND -höhe: im kleinen Fenster bleibt das
+   Wesentliche sichtbar. Grün ist allein dem Naht-Hinweis vorbehalten. Keine Netz-Abhängigkeiten. */
 :root {
   --bg: #e4e8eb;
   --panel: #f6f7f8;
@@ -56,7 +57,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: 400 1rem/1.45 var(--font-body);
-  padding-block: clamp(12px, 2vw, 24px);
+  padding-block: clamp(6px, 2vmin, 24px);
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
 }
@@ -74,9 +75,9 @@ body.is-alert {
   .dot { animation: none !important; }
 }
 
-.wrap { max-width: 1180px; margin-inline: auto; display: grid; gap: clamp(14px, 1.8vw, 22px); }
-h1, h2, p { margin: 0; }
-h1 { font: 700 1.4rem/1.1 var(--font-display); letter-spacing: .02em; }
+.wrap { max-width: 1320px; margin-inline: auto; display: grid; gap: clamp(8px, 1.8vmin, 22px); }
+h1, h2, h3, p { margin: 0; }
+h1 { font: 700 1.4rem/1.1 var(--font-display); letter-spacing: .04em; }
 h2, .label {
   font: 700 .8rem/1.2 var(--font-body); letter-spacing: .09em; text-transform: uppercase; color: var(--muted);
 }
@@ -98,29 +99,31 @@ kbd {
 .btn-link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; text-decoration: underline; }
 
 /* Kopf */
-.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; }
 .top .sub { color: var(--muted); font-size: .92rem; }
 .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-weight: 600; }
+.mini-note { max-width: 1320px; margin-inline: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-weight: 600; }
 
-/* Naht-Banner */
+/* Naht-Banner: Schrift richtet sich nach Fensterbreite und -höhe */
 .alarm { display: grid; gap: 10px; padding-block: 4px 12px; border-block: 6px solid var(--ink); }
 .alarm-big {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .45em;
-  font: 800 clamp(2.3rem, 9.5vw, 6.2rem)/1.02 var(--font-display); letter-spacing: .01em; text-transform: uppercase;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .08em .4em;
+  font: 800 clamp(1.3rem, min(9.5vw, 20vh), 6.4rem)/1.04 var(--font-display); letter-spacing: .01em; text-transform: uppercase;
 }
-.alarm-num { font-variant-numeric: tabular-nums; }
+.alarm-roll { background: var(--ink); color: var(--go-2); padding: .04em .22em; border-radius: .12em; white-space: nowrap; }
+.alarm-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .alarm-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
 .alarm-row p { font-size: clamp(1.05rem, 2vw, 1.4rem); font-weight: 600; min-width: 0; }
 
 /* Zählwerk und nächste Klebstelle */
-.readout { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(18px, 4vw, 60px); }
+.readout { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(14px, 4vw, 60px); }
 .counter { display: grid; gap: 10px; justify-items: start; min-width: 0; }
 .counter-face { display: flex; align-items: flex-end; gap: .6rem; max-width: 100%; }
 .drums {
-  display: inline-flex; gap: clamp(3px, .5vw, 6px); padding: clamp(6px, .9vw, 10px);
+  display: inline-flex; gap: clamp(2px, .5vw, 6px); padding: clamp(4px, .9vw, 10px);
   background: var(--drum-frame); border-radius: 8px;
-  font: 600 clamp(3rem, 12.5vw, 6.6rem)/1 var(--font-display); color: var(--drum-ink);
+  font: 600 clamp(1.4rem, min(12.5vw, 24vh), 7rem)/1 var(--font-display); color: var(--drum-ink);
   font-variant-numeric: tabular-nums lining-nums;
 }
 .drum {
@@ -128,7 +131,7 @@ kbd {
   background: linear-gradient(180deg, var(--drum-shade) 0%, var(--drum) 24%, var(--drum) 76%, var(--drum-shade) 100%);
 }
 .drums.is-unknown .drum { opacity: .5; }
-.unit { font: 700 clamp(1.4rem, 3.6vw, 2.4rem)/1 var(--font-display); padding-bottom: .25em; }
+.unit { font: 700 clamp(1.2rem, 3.6vw, 2.4rem)/1 var(--font-display); padding-bottom: .25em; }
 .status { display: flex; flex-wrap: wrap; align-items: center; gap: .1em .5em; font-weight: 600; }
 .dot { width: .7em; height: .7em; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
 .dot.is-on { background: var(--ink); animation: blink 1.2s steps(1, end) infinite; }
@@ -136,38 +139,41 @@ kbd {
 
 .next { display: grid; gap: 4px; min-width: 0; }
 .next-big {
-  font: 700 clamp(2.2rem, 6.4vw, 4.4rem)/1.05 var(--font-display); font-variant-numeric: tabular-nums;
+  font: 700 clamp(1.1rem, min(6.4vw, 13vh), 4.6rem)/1.05 var(--font-display); font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
-.next-meta { color: var(--muted); font-size: clamp(1rem, 1.6vw, 1.15rem); }
+.next-meta, .next-after { color: var(--muted); font-size: clamp(.9rem, 1.6vw, 1.15rem); }
 
-/* Rollen-Leiste */
-.track { display: grid; gap: 2px; }
-.track-lane { position: relative; height: 1.25rem; font: 600 .78rem/1.25rem var(--font-body); font-variant-numeric: tabular-nums; color: var(--muted); }
-.track-bar { position: relative; height: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; }
-.track-fill { position: absolute; inset: 0 auto 0 0; background: var(--line); border-radius: 3px 0 0 3px; }
-.tr-win { position: absolute; top: 0; bottom: 0; background: var(--go); opacity: .75; }
-.tr-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--ink); }
-.tr-lab { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; color: var(--ink); }
-.track-pos { position: absolute; top: -7px; bottom: -7px; width: 4px; margin-left: -2px; background: var(--accent); border-radius: 2px; }
-.track-scale { display: flex; justify-content: space-between; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* Rollen als Bahnen: eine Zeile je Rolle, ein gemeinsamer Positionsstrich */
+.track { display: grid; gap: 4px; }
+.lanes { position: relative; display: grid; gap: 3px; }
+.lane { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); align-items: center; gap: .5rem; }
+.lane-no { font: 700 .75rem/1 var(--font-display); color: var(--muted); text-align: right; }
+.lane-bar { position: relative; height: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; }
+.tr-win { position: absolute; top: 0; bottom: 0; background: var(--go); opacity: .8; }
+.tr-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--ink); }
+.track-over { position: absolute; top: 0; bottom: 0; left: 1.9rem; right: 0; pointer-events: none; }
+.track-fill { position: absolute; inset: 0 auto 0 0; background: var(--ink); opacity: .12; }
+.track-pos { position: absolute; top: -4px; bottom: -4px; width: 4px; margin-left: -2px; background: var(--accent); border-radius: 2px; }
+.track-scale { display: flex; justify-content: space-between; padding-left: 1.9rem; font-size: .78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* Enter-Zeile */
 .action {
-  display: grid; gap: 12px; padding: clamp(14px, 2vw, 22px);
+  display: grid; gap: 12px; padding: clamp(8px, 2vmin, 22px);
   background: var(--panel); border: 2px solid var(--ink); border-radius: 14px;
   transition: box-shadow .25s ease-out;
 }
 .action.is-hit { box-shadow: 0 0 0 7px var(--accent); transition: none; }
-.act-line { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; }
+.act-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .keycap-main {
   flex: none; display: inline-flex; align-items: center; gap: .4em;
-  font: 700 clamp(1.35rem, 2.8vw, 2rem)/1 var(--font-display); letter-spacing: .07em; text-transform: uppercase;
+  font: 700 clamp(1rem, min(2.8vw, 6vh), 2rem)/1 var(--font-display); letter-spacing: .07em; text-transform: uppercase;
   padding: .7em 1em; border: 0; border-radius: 10px;
   background: var(--accent); color: var(--accent-ink); box-shadow: 0 5px 0 var(--accent-deep);
 }
 .keycap-main:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--accent-deep); }
-.act-text { flex: 1 1 16ch; min-width: 0; font-size: clamp(1.15rem, 2.3vw, 1.65rem); font-weight: 600; line-height: 1.6; }
+.action.is-busy .keycap-main { opacity: .4; }
+.act-text { flex: 1 1 16ch; min-width: 0; font-size: clamp(1rem, min(2.3vw, 5vh), 1.65rem); font-weight: 600; line-height: 1.6; }
 .val-wrap { white-space: nowrap; }
 .val {
   width: 6.2ch; padding: .12em .3em; text-align: right;
@@ -181,28 +187,38 @@ kbd {
 .notice { color: var(--muted); font-size: .92rem; font-variant-numeric: tabular-nums; }
 .notice:empty { display: none; }
 
-/* Klebstellen und Einstellungen */
-.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 56px); align-items: start; }
-.cols > section { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); min-width: 0; }
-.joint-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.joint { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr) 2.4rem; align-items: center; gap: 10px; min-height: 2.6rem; }
+/* Klebstellen je Rolle */
+.sec { display: grid; gap: 12px; padding-top: 14px; border-top: 1px solid var(--line); min-width: 0; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.rolls { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px 16px; align-items: start; }
+.roll { display: grid; gap: 8px; padding: 8px 10px 10px; min-width: 0; background: var(--panel); border-top: 3px solid var(--ink); border-radius: 0 0 8px 8px; }
+.roll[data-alert="1"] { outline: 4px solid var(--ink); outline-offset: 0; }
+.roll-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 1.8rem; }
+.roll h3 { font: 700 1.05rem/1.2 var(--font-display); letter-spacing: .04em; }
+.roll-del {
+  width: 1.8rem; height: 1.8rem; display: grid; place-items: center; font-size: 1.15rem; line-height: 1;
+  background: none; border: 1.5px solid transparent; border-radius: 6px; color: var(--muted);
+}
+.roll-del:hover { border-color: var(--line); color: var(--ink); }
+.joint-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.joint { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; gap: 8px; }
 .joint-in {
-  width: 100%; padding: .32em .5em; text-align: right;
-  font: 600 1.35rem/1.2 var(--font-display); font-variant-numeric: tabular-nums;
+  width: 100%; padding: .28em .45em; text-align: right;
+  font: 600 1.2rem/1.2 var(--font-display); font-variant-numeric: tabular-nums;
   background: var(--field); border: 1.5px solid var(--line); border-radius: 8px;
 }
-.joint-in::placeholder { font: 400 .95rem/1.6 var(--font-body); color: var(--muted); text-align: left; }
-.chip { justify-self: start; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 0; }
+.joint-in::placeholder { font: 400 .9rem/1.5 var(--font-body); color: var(--muted); text-align: left; }
+.chip { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; min-width: 0; }
 .joint[data-s="active"] .chip { color: var(--ink); font-weight: 700; }
 .joint[data-s="active"] .joint-in { border-color: var(--ink); border-width: 2.5px; }
 .joint[data-s="passed"] .joint-in, .joint[data-s="seen"] .joint-in { color: var(--muted); text-decoration: line-through; }
-.joint-del {
-  width: 2.4rem; height: 2.4rem; display: grid; place-items: center; font-size: 1.3rem; line-height: 1;
-  background: none; border: 1.5px solid transparent; border-radius: 8px; color: var(--muted);
-}
-.joint-del:hover { border-color: var(--line); color: var(--ink); }
 .small { color: var(--muted); font-size: .92rem; }
 
+/* Einstellungen */
+.settings summary { cursor: pointer; }
+.settings summary h2 { display: inline; }
+.set-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 12px 48px; padding-top: 14px; }
+.set-col { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .set-row { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); align-items: center; gap: 10px; }
 .set-row label { font-weight: 600; }
 .set-in { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
@@ -218,24 +234,48 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
 .keys { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; color: var(--muted); font-size: .92rem; }
 
 @media (max-width: 760px) {
-  .readout, .cols { grid-template-columns: minmax(0, 1fr); }
+  .readout { grid-template-columns: minmax(0, 1fr); }
   .set-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
+
+/* Kleines Fenster (z. B. oben rechts in der Ecke): nur Zählwerk, nächste Klebstelle und Enter-Zeile.
+   Alles Übrige bleibt darunter und ist per Scrollen erreichbar. */
+@media (max-height: 540px) {
+  .brand, .btn-fs, .lbl-long, .counter > .label, .unit, .track, .notice, .next-after, .alarm-row p { display: none; }
+  .next-roll { color: var(--ink); font-size: .85rem; }
+  .btn { padding: .25em .6em; font-size: .82rem; }
+  .readout { grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
+  .counter { gap: 4px; }
+  .drums { font-size: clamp(1.3rem, min(9vw, 26vh), 7rem); }
+  .status, .next-meta { font-size: .85rem; }
+  .action { gap: 6px; border-radius: 10px; }
+  .act-line { gap: 6px 12px; }
+  .keycap-main { padding: .5em .7em; box-shadow: 0 3px 0 var(--accent-deep); }
+  .act-text { line-height: 1.4; }
+  .hint:not(.is-urgent) { display: none; }
+  .alarm { gap: 4px; padding-block: 2px 6px; border-block-width: 4px; }
+  body.is-alert .top { display: none; }
+}
+/* Sehr niedriges Fenster: auch die Kopfzeile weicht, es bleiben Zählwerk, Klebstelle und Enter-Zeile. */
+@media (max-height: 230px) {
+  .top { display: none; }
 }
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="wrap">
 
   <header class="top">
-    <div>
+    <div class="brand">
       <h1>METER</h1>
-      <p class="sub">Rechnet die Meter mit und leuchtet grün, wenn eine Klebstelle kommt.</p>
+      <p class="sub">Rechnet die Meter mit und leuchtet grün, wenn bei einer Rolle eine Klebstelle kommt.</p>
     </div>
     <div class="top-actions">
-      <button class="btn" id="btnFs" type="button">Vollbild</button>
-      <button class="btn" id="btnNew" type="button">Reset für neue Rolle</button>
+      <button class="btn" id="btnMini" type="button" hidden>Mini-Fenster</button>
+      <button class="btn btn-fs" id="btnFs" type="button">Vollbild</button>
+      <button class="btn" id="btnNew" type="button">Reset für neue Rollen</button>
       <span class="confirm" id="newConfirm" hidden>
-        Zähler auf 0 stellen und Klebstellen leeren?
+        Zähler auf 0 stellen und alle Klebstellen leeren?
         <button class="btn" id="btnNewYes" type="button">Ja, Reset</button>
         <button class="btn" id="btnNewNo" type="button">Abbrechen</button>
       </span>
@@ -243,7 +283,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   </header>
 
   <section class="alarm" id="alarm" hidden>
-    <p class="alarm-big"><span id="alarmTitle" role="alert">Naht kommt</span> <span class="alarm-num" id="alarmNum" aria-live="off"></span></p>
+    <p class="alarm-big"><span id="alarmTitle" role="alert">Naht kommt</span> <span class="alarm-roll" id="alarmRoll"></span> <span class="alarm-num" id="alarmNum" aria-live="off"></span></p>
     <div class="alarm-row">
       <p id="alarmSub"></p>
       <button class="btn" id="btnSeen" type="button">Naht gesehen, Hinweis aus</button>
@@ -262,20 +302,15 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       <p class="status"><span class="dot" id="dot"></span><span id="statusText">Bereit</span><span class="speed" id="speedText"></span></p>
     </div>
     <div class="next">
-      <p class="label" id="nextLabel">Nächste Klebstelle</p>
+      <p class="label"><span class="lbl-long" id="nextPre">Nächste Klebstelle</span> <span class="next-roll" id="nextRoll"></span></p>
       <p class="next-big" id="nextBig">–</p>
       <p class="next-meta" id="nextMeta"></p>
+      <p class="next-after" id="nextAfter"></p>
     </div>
   </section>
 
   <section class="track" aria-hidden="true">
-    <div class="track-lane" id="laneTop"></div>
-    <div class="track-bar" id="trackBar">
-      <div class="track-fill" id="trackFill"></div>
-      <div id="trackMarks"></div>
-      <div class="track-pos" id="trackPos"></div>
-    </div>
-    <div class="track-lane" id="laneBot"></div>
+    <div class="lanes" id="lanes"></div>
     <div class="track-scale"><span>0</span><span id="trackRest"></span><span id="trackEnd"></span></div>
   </section>
 
@@ -297,54 +332,64 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     <p class="notice" id="notice" role="status"></p>
   </section>
 
-  <div class="cols">
-    <section aria-labelledby="hJoints">
-      <h2 id="hJoints">Klebstellen laut Etikett (Meter)</h2>
-      <ul class="joint-list" id="jointList"></ul>
-      <p class="small" id="jointNote">Nach jeder Zahl erscheint ein neues Feld. Die ganze Etikett-Zeile geht auch auf einmal: 3710; 4420; 7120; 7920</p>
-    </section>
+  <section class="sec" aria-labelledby="hRolls">
+    <div class="sec-head">
+      <h2 id="hRolls">Klebstellen je Rolle (Meter laut Etikett)</h2>
+      <button class="btn" id="btnAddRoll" type="button">+ Rolle</button>
+    </div>
+    <div class="rolls" id="rolls"></div>
+    <p class="small" id="jointNote"></p>
+  </section>
 
-    <section aria-labelledby="hSet">
-      <h2 id="hSet">Einstellungen</h2>
-      <div class="set-row">
-        <label for="setLead">Hinweis beginnt</label>
-        <span class="set-in"><input id="setLead" type="text" inputmode="decimal" autocomplete="off"> m vor der Klebstelle</span>
+  <details class="sec settings" id="settings">
+    <summary><h2>Einstellungen</h2></summary>
+    <div class="set-grid">
+      <div class="set-col">
+        <div class="set-row">
+          <label for="setLead">Hinweis beginnt</label>
+          <span class="set-in"><input id="setLead" type="text" inputmode="decimal" autocomplete="off"> m vor der Klebstelle</span>
+        </div>
+        <div class="set-row">
+          <label for="setDur">Hinweis leuchtet</label>
+          <span class="set-in"><input id="setDur" type="text" inputmode="decimal" autocomplete="off"> m lang</span>
+        </div>
+        <p class="small" id="winExample"></p>
+        <div class="set-row">
+          <label for="setStep">Abgleich alle</label>
+          <span class="set-in"><input id="setStep" type="text" inputmode="decimal" autocomplete="off"> m auf dem Zähler</span>
+        </div>
       </div>
-      <div class="set-row">
-        <label for="setDur">Hinweis leuchtet</label>
-        <span class="set-in"><input id="setDur" type="text" inputmode="decimal" autocomplete="off"> m lang</span>
+      <div class="set-col">
+        <div class="set-row">
+          <label for="setSpeed">Geschwindigkeit</label>
+          <span class="set-in"><input id="setSpeed" type="text" inputmode="decimal" autocomplete="off" placeholder="–"> m/min <span class="small" id="speedNote"></span></span>
+        </div>
+        <div class="set-row">
+          <label for="setLen">Rollenlänge</label>
+          <span class="set-in"><input id="setLen" type="text" inputmode="decimal" autocomplete="off" placeholder="–"> m</span>
+        </div>
+        <fieldset>
+          <legend>Die Meterangaben auf dem Etikett zählen</legend>
+          <label class="radio"><input type="radio" name="dir" id="dirStart" value="start"> <span>ab Folienanfang (aussen). Angabe = Zählerstand.</span></label>
+          <label class="radio"><input type="radio" name="dir" id="dirCore" value="core"> <span>ab Kern (innen). Zählerstand = Rollenlänge minus Angabe.</span></label>
+        </fieldset>
+        <p class="small" id="dirWarn" hidden>Für «ab Kern» bitte die Rollenlänge eintragen.</p>
       </div>
-      <p class="small" id="winExample"></p>
-      <div class="set-row">
-        <label for="setStep">Abgleich alle</label>
-        <span class="set-in"><input id="setStep" type="text" inputmode="decimal" autocomplete="off"> m auf dem Zähler</span>
-      </div>
-      <div class="set-row">
-        <label for="setSpeed">Geschwindigkeit</label>
-        <span class="set-in"><input id="setSpeed" type="text" inputmode="decimal" autocomplete="off" placeholder="–"> m/min <span class="small" id="speedNote"></span></span>
-      </div>
-      <div class="set-row">
-        <label for="setLen">Rollenlänge</label>
-        <span class="set-in"><input id="setLen" type="text" inputmode="decimal" autocomplete="off" placeholder="–"> m</span>
-      </div>
-      <fieldset>
-        <legend>Die Meterangaben auf dem Etikett zählen</legend>
-        <label class="radio"><input type="radio" name="dir" id="dirStart" value="start"> <span>ab Folienanfang (aussen). Angabe = Zählerstand.</span></label>
-        <label class="radio"><input type="radio" name="dir" id="dirCore" value="core"> <span>ab Kern (innen). Zählerstand = Rollenlänge minus Angabe.</span></label>
-      </fieldset>
-      <p class="small" id="dirWarn" hidden>Für «ab Kern» bitte die Rollenlänge eintragen.</p>
-      <p class="keys"><span><kbd>Enter</kbd> Folie läuft / abgleichen</span><span><kbd>Leertaste</kbd> Maschine steht</span></p>
-    </section>
-  </div>
+    </div>
+  </details>
+
+  <p class="keys"><span><kbd>Enter</kbd> Folie läuft / abgleichen</span><span><kbd>Leertaste</kbd> Maschine steht</span><span><kbd>Esc</kbd> Eingabefeld verlassen</span></p>
 
 </div>
+<p class="mini-note" id="miniNote" hidden>METER läuft im Mini-Fenster. <button class="btn" id="btnMiniBack" type="button">Zurückholen</button></p>
 
 <script>
 (() => {
   'use strict';
 
   /* Das Programm hat keine Verbindung zum Zähler. Es rechnet: Meter = letzter Abgleich + Geschwindigkeit × Zeit.
-     Jeder Enter-Druck ist ein Abgleich mit dem echten Zähler und verbessert die Geschwindigkeit. */
+     Jeder Enter-Druck ist ein Abgleich mit dem echten Zähler und verbessert die Geschwindigkeit.
+     Alle Rollen laufen gleichzeitig durch die Maschine und teilen sich diesen einen Meterstand. */
 
   const KEY = 'nahtwarner.v1';
   const TITLE = 'METER';
@@ -355,38 +400,44 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
 
   const $ = (id) => document.getElementById(id);
   const el = {
+    wrap: $('wrap'), style: $('meterStyle'),
     drums: $('drums'), drum: Array.from(document.querySelectorAll('.drum')), dot: $('dot'),
     statusText: $('statusText'), speedText: $('speedText'),
-    nextLabel: $('nextLabel'), nextBig: $('nextBig'), nextMeta: $('nextMeta'),
-    alarm: $('alarm'), alarmTitle: $('alarmTitle'), alarmNum: $('alarmNum'), alarmSub: $('alarmSub'), btnSeen: $('btnSeen'),
-    laneTop: $('laneTop'), laneBot: $('laneBot'), trackBar: $('trackBar'), trackFill: $('trackFill'),
-    trackMarks: $('trackMarks'), trackPos: $('trackPos'), trackEnd: $('trackEnd'), trackRest: $('trackRest'),
+    nextPre: $('nextPre'), nextRoll: $('nextRoll'), nextBig: $('nextBig'), nextMeta: $('nextMeta'), nextAfter: $('nextAfter'),
+    alarm: $('alarm'), alarmTitle: $('alarmTitle'), alarmRoll: $('alarmRoll'), alarmNum: $('alarmNum'),
+    alarmSub: $('alarmSub'), btnSeen: $('btnSeen'),
+    lanes: $('lanes'), trackEnd: $('trackEnd'), trackRest: $('trackRest'),
     action: $('action'), btnMain: $('btnMain'), actPre: $('actPre'), actPost: $('actPost'), val: $('valInput'),
     hint: $('hint'), btnUnpin: $('btnUnpin'), btnStop: $('btnStop'), btnUndo: $('btnUndo'), notice: $('notice'),
-    list: $('jointList'), jointNote: $('jointNote'),
+    rolls: $('rolls'), btnAddRoll: $('btnAddRoll'), jointNote: $('jointNote'),
     setLead: $('setLead'), setDur: $('setDur'), setStep: $('setStep'), setSpeed: $('setSpeed'), setLen: $('setLen'),
     dirStart: $('dirStart'), dirCore: $('dirCore'), dirWarn: $('dirWarn'), winExample: $('winExample'), speedNote: $('speedNote'),
+    btnMini: $('btnMini'), miniNote: $('miniNote'), btnMiniBack: $('btnMiniBack'),
     btnFs: $('btnFs'), btnNew: $('btnNew'), newConfirm: $('newConfirm'), btnNewYes: $('btnNewYes'), btnNewNo: $('btnNewNo')
   };
   document.documentElement.lang = 'de';
 
+  // Die Bedienfläche kann ins Mini-Fenster umziehen; deshalb immer das Dokument nehmen, in dem sie gerade steckt.
+  const hostDoc = () => el.wrap.ownerDocument;
+  const hostWin = () => hostDoc().defaultView || window;
+
   /* ---------- Zustand ---------- */
 
+  const mkRoll = (raws) => ({ id: 0, joints: raws.concat(['']).map((raw) => ({ id: 0, raw, done: false })) });
+  function renumber(s) {
+    let n = 1;
+    s.rolls.forEach((r) => { r.id = n++; r.joints.forEach((j) => { j.id = n++; }); });
+    s.nextId = n;
+  }
   function freshState() {
-    return {
-      v: 1,
-      // Startwerte: die Rolle vom Etikett-Foto (15000 m, Nähte 3710; 4420; 7120; 7920)
-      joints: [
-        { id: 1, raw: '3710', done: false },
-        { id: 2, raw: '4420', done: false },
-        { id: 3, raw: '7120', done: false },
-        { id: 4, raw: '7920', done: false },
-        { id: 5, raw: '', done: false }
-      ],
-      nextId: 6,
+    const s = {
+      v: 2,
+      // Startwerte: sechs Rollen; Rolle 1 zeigt die Rolle vom Etikett-Foto (15000 m, Nähte 3710; 4420; 7120; 7920)
+      rolls: [mkRoll(['3710', '4420', '7120', '7920']), mkRoll([]), mkRoll([]), mkRoll([]), mkRoll([]), mkRoll([])],
+      nextId: 1,
       seeded: true,
       mode: 'stopped',      // 'stopped' | 'running'
-      started: false,       // auf dieser Rolle schon einmal gelaufen
+      started: false,       // seit dem letzten Reset schon einmal gelaufen
       pos: 0,               // Meter beim letzten Abgleich
       t0: null,             // Zeitpunkt des letzten Abgleichs (ms)
       anchor: 'start',      // 'start' = Anfahren, 'mark' = Abgleich bei laufender Folie
@@ -398,6 +449,8 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       pinned: null,         // von Hand eingetippte Abgleich-Marke
       set: { lead: 50, dur: 100, step: 100, rollLen: 15000, fromCore: false }
     };
+    renumber(s);
+    return s;
   }
 
   let loadNote = '';
@@ -405,15 +458,26 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     let s = freshState();
     try {
       const o = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (o && o.v === 1 && Array.isArray(o.joints)) {
+      if (o && (o.v === 1 || o.v === 2)) {
         const set = Object.assign(s.set, o.set || {});
+        let rolls = s.rolls;
+        if (Array.isArray(o.rolls)) rolls = o.rolls;
+        else if (Array.isArray(o.joints) && !o.seeded) rolls = [{ joints: o.joints }].concat(s.rolls.slice(1));   // alte Fassung mit einer Rolle
         s = Object.assign(s, o);
+        delete s.joints;
+        s.v = 2;
         s.set = set;
+        s.rolls = rolls;
       }
     } catch (e) { /* ohne Speicher läuft es auch */ }
-    s.joints = s.joints.filter((j) => j && typeof j.raw === 'string' && typeof j.id === 'number');
-    s.nextId = Math.max(s.nextId || 1, 1 + s.joints.reduce((m, j) => Math.max(m, j.id), 0));
-    if (!s.joints.length || s.joints[s.joints.length - 1].raw !== '') s.joints.push({ id: s.nextId++, raw: '', done: false });
+    s.rolls = (Array.isArray(s.rolls) ? s.rolls : []).filter((r) => r && Array.isArray(r.joints)).map((r) => {
+      const joints = r.joints.filter((j) => j && typeof j.raw === 'string' && j.raw !== '')
+        .map((j) => ({ id: 0, raw: j.raw, done: !!j.done }));
+      joints.push({ id: 0, raw: '', done: false });
+      return { id: 0, joints };
+    });
+    if (!s.rolls.length) s.rolls = [mkRoll([])];
+    renumber(s);
     if (typeof s.pos !== 'number' || !Number.isFinite(s.pos)) s.pos = 0;
     if (s.mode === 'running') {
       const age = Date.now() - s.t0;
@@ -580,17 +644,19 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     afterChange();
   }
 
-  function newRoll() {
+  // Rollenwechsel: Zähler auf 0, alle Klebstellen leer, Anzahl Rollen bleibt.
+  function resetAll() {
     hist.length = 0;
-    S.joints = [{ id: S.nextId++, raw: '', done: false }];
+    S.rolls = S.rolls.map(() => mkRoll([]));
+    renumber(S);
     S.seeded = false;
     S.mode = 'stopped'; S.started = false; S.pos = 0; S.t0 = null; S.anchor = 'start';
     S.trust = S.speed != null ? 'carried' : 'none'; S.prov = false;
     S.base = null; S.explicit = null; S.pinned = null;
-    rebuildRows();
-    notify('Reset: Zähler auf 0. Klebstellen der neuen Rolle vom Etikett eintragen.');
+    rebuildRolls();
+    notify('Reset: Zähler auf 0. Klebstellen der neuen Rollen vom Etikett eintragen.');
     afterChange();
-    focusJoint(S.joints[0].id);
+    focusJoint(S.rolls[0].joints[0].id);
   }
 
   /* ---------- Bedienung ---------- */
@@ -625,29 +691,34 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     el.notice.textContent = t + '  ' + msg;
   }
 
-  const isTextField = (t) => t instanceof HTMLTextAreaElement
-    || (t instanceof HTMLInputElement && !/^(checkbox|radio|button|submit|range)$/.test(t.type));
+  const isTextField = (t) => !!t && (t.tagName === 'TEXTAREA'
+    || (t.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range)$/.test(t.type)));
 
-  document.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const t = e.target;
-    const inField = isTextField(t);
-    const onButton = !!(t && t.closest && t.closest('button, summary, a'));
-    if (e.key === 'Enter') {
-      if (inField || onButton) return;          // im Feld bestätigt Enter die Eingabe
-      e.preventDefault();
-      if (!e.repeat) mainAction();
-    } else if (e.key === ' ' || e.code === 'Space') {
-      if (inField || onButton || t instanceof HTMLInputElement) return;
-      e.preventDefault();
-      if (!e.repeat) stopAction();
-    }
-  });
-  // Nach einem Mausklick bleibt der Fokus nicht auf dem Knopf hängen, sonst würde Enter ihn erneut auslösen.
-  document.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('button');
-    if (b && e.detail > 0) b.blur();
-  });
+  function bindKeys(doc) {
+    doc.addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target;
+      const inField = isTextField(t);
+      const onButton = !!(t && t.closest && t.closest('button, summary, a'));
+      if (e.key === 'Enter') {
+        if (inField || onButton) return;          // im Feld bestätigt Enter die Eingabe
+        e.preventDefault();
+        if (!e.repeat) mainAction();
+      } else if (e.key === ' ' || e.code === 'Space') {
+        if (inField || onButton || (t && t.tagName === 'INPUT')) return;
+        e.preventDefault();
+        if (!e.repeat) stopAction();
+      }
+    });
+    // Nach einem Mausklick bleibt der Fokus nicht auf dem Knopf hängen, sonst würde Enter ihn erneut auslösen.
+    doc.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('button, summary');
+      if (b && e.detail > 0) b.blur();
+    });
+    doc.addEventListener('focusin', () => setTimeout(tick, 0));
+    doc.addEventListener('focusout', () => setTimeout(tick, 0));
+  }
+  bindKeys(document);
 
   el.btnMain.addEventListener('click', mainAction);
   el.btnStop.addEventListener('click', stopAction);
@@ -683,9 +754,10 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     afterChange();
   });
 
-  /* ---------- Klebstellen-Felder ---------- */
+  /* ---------- Rollen und ihre Klebstellen-Felder ---------- */
 
-  const rows = new Map();
+  const rows = new Map();      // Klebstelle -> Zeile
+  const cards = new Map();     // Rolle -> Karte
   function buildRow(j) {
     const li = document.createElement('li');
     li.className = 'joint';
@@ -701,97 +773,148 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     inp.value = j.raw;
     const chip = document.createElement('span');
     chip.className = 'chip';
-    const del = document.createElement('button');
-    del.className = 'joint-del';
-    del.type = 'button';
-    del.textContent = '×';
-    del.setAttribute('aria-label', 'Klebstelle entfernen');
-    li.append(inp, chip, del);
-    rows.set(j.id, { li, inp, chip, del });
+    li.append(inp, chip);
+    rows.set(j.id, { li, inp, chip });
     return li;
   }
-  function rebuildRows() {
+  function fillRollList(r) {
+    const c = cards.get(r.id);
+    if (!c) return;
+    Array.from(c.ul.children).forEach((li) => rows.delete(Number(li.dataset.id)));
+    c.ul.textContent = '';
+    r.joints.forEach((j) => c.ul.appendChild(buildRow(j)));
+  }
+  function rebuildRolls() {
     rows.clear();
-    el.list.textContent = '';
-    S.joints.forEach((j) => el.list.appendChild(buildRow(j)));
+    cards.clear();
+    el.rolls.textContent = '';
+    S.rolls.forEach((r, i) => {
+      const card = document.createElement('article');
+      card.className = 'roll';
+      card.dataset.roll = String(r.id);
+      const head = document.createElement('div');
+      head.className = 'roll-head';
+      const h = document.createElement('h3');
+      h.textContent = 'Rolle ' + (i + 1);
+      head.appendChild(h);
+      if (S.rolls.length > 1) {
+        const del = document.createElement('button');
+        del.className = 'roll-del';
+        del.type = 'button';
+        del.textContent = '×';
+        del.setAttribute('aria-label', 'Rolle ' + (i + 1) + ' entfernen');
+        head.appendChild(del);
+      }
+      const ul = document.createElement('ul');
+      ul.className = 'joint-list';
+      card.append(head, ul);
+      el.rolls.appendChild(card);
+      cards.set(r.id, { card, ul });
+      fillRollList(r);
+    });
+    trackSig = '';
   }
-  function appendMissingRows() {
-    S.joints.forEach((j) => { if (!rows.has(j.id)) el.list.appendChild(buildRow(j)); });
+  function ensureTail(r) {
+    if (!r.joints.length || r.joints[r.joints.length - 1].raw !== '') r.joints.push({ id: S.nextId++, raw: '', done: false });
   }
-  function pruneRows() {
-    const ids = new Set(S.joints.map((j) => j.id));
-    rows.forEach((r, id) => { if (!ids.has(id)) { r.li.remove(); rows.delete(id); } });
-  }
-  function ensureTail() {
-    if (!S.joints.length || S.joints[S.joints.length - 1].raw !== '') S.joints.push({ id: S.nextId++, raw: '', done: false });
+  function appendMissingRows(r) {
+    const c = cards.get(r.id);
+    r.joints.forEach((j) => { if (!rows.has(j.id)) c.ul.appendChild(buildRow(j)); });
   }
   function focusJoint(id) { const r = rows.get(id); if (r) r.inp.focus(); }
-  const jointIndex = (node) => {
+  function locate(node) {
     const li = node.closest('.joint');
-    return li ? S.joints.findIndex((j) => j.id === Number(li.dataset.id)) : -1;
-  };
+    if (!li) return null;
+    const id = Number(li.dataset.id);
+    for (const r of S.rolls) {
+      const i = r.joints.findIndex((j) => j.id === id);
+      if (i >= 0) return { r, i };
+    }
+    return null;
+  }
+  const tailOf = (r) => r.joints[r.joints.length - 1];
 
-  el.list.addEventListener('input', (e) => {
+  el.rolls.addEventListener('input', (e) => {
     const inp = e.target.closest('.joint-in');
-    if (!inp) return;
-    const idx = jointIndex(inp);
-    if (idx < 0) return;
+    const loc = inp && locate(inp);
+    if (!loc) return;
+    const { r, i } = loc;
     const text = inp.value;
     S.seeded = false;
     if (!/[;,\s\/|]/.test(text)) {
       const c = cleanNum(text);
       if (c !== text) inp.value = c;
-      S.joints[idx].raw = c;
-      S.joints[idx].done = false;
-      ensureTail();
-      appendMissingRows();
+      r.joints[i].raw = c;
+      r.joints[i].done = false;
+      ensureTail(r);
+      appendMissingRows(r);
     } else {
-      // Trennzeichen getippt oder ganze Etikett-Zeile eingefügt: auf die Felder verteilen.
+      // Trennzeichen getippt oder ganze Etikett-Zeile eingefügt: auf die Felder dieser Rolle verteilen.
       const parts = text.split(/[;,\s\/|]+/).map(cleanNum).filter(Boolean);
-      S.joints[idx].raw = parts[0] || '';
-      S.joints[idx].done = false;
+      r.joints[i].raw = parts[0] || '';
+      r.joints[i].done = false;
       const extra = parts.slice(1).map((p) => ({ id: S.nextId++, raw: p, done: false }));
-      S.joints.splice(idx + 1, 0, ...extra);
-      ensureTail();
-      rebuildRows();
-      focusJoint(S.joints[Math.min(idx + parts.length, S.joints.length - 1)].id);
+      r.joints.splice(i + 1, 0, ...extra);
+      ensureTail(r);
+      fillRollList(r);
+      focusJoint(r.joints[Math.min(i + parts.length, r.joints.length - 1)].id);
     }
     save();
     tick();
   });
-  el.list.addEventListener('keydown', (e) => {
+  el.rolls.addEventListener('keydown', (e) => {
     const inp = e.target.closest('.joint-in');
     if (!inp) return;
     if (e.key === 'Enter') {
       e.preventDefault();
-      const idx = jointIndex(inp);
-      if (inp.value.trim() !== '' && idx >= 0 && idx < S.joints.length - 1) focusJoint(S.joints[idx + 1].id);
-      else inp.blur();
+      const loc = locate(inp);
+      if (!loc) { inp.blur(); return; }
+      const { r, i } = loc;
+      if (inp.value.trim() !== '' && i < r.joints.length - 1) {
+        focusJoint(r.joints[i + 1].id);                       // nächste Klebstelle derselben Rolle
+      } else {
+        const ri = S.rolls.indexOf(r);                        // leeres Feld: weiter zur nächsten Rolle
+        if (ri < S.rolls.length - 1) focusJoint(tailOf(S.rolls[ri + 1]).id); else inp.blur();
+      }
     } else if (e.key === 'Escape') {
       inp.blur();
     }
   });
-  el.list.addEventListener('focusout', (e) => {
+  el.rolls.addEventListener('focusout', (e) => {
     if (!e.target.closest('.joint-in')) return;
     setTimeout(() => {
-      const act = document.activeElement;
-      const before = S.joints.length;
-      S.joints = S.joints.filter((j, i) => j.raw !== '' || i === S.joints.length - 1 || (act && act.id === 'joint-' + j.id));
-      if (S.joints.length !== before) { pruneRows(); save(); tick(); }
+      const act = hostDoc().activeElement;
+      let changed = false;
+      S.rolls.forEach((r) => {
+        const keep = r.joints.filter((j, i) => j.raw !== '' || i === r.joints.length - 1 || (act && act.id === 'joint-' + j.id));
+        if (keep.length !== r.joints.length) {
+          r.joints.filter((j) => !keep.includes(j)).forEach((j) => { const row = rows.get(j.id); if (row) { row.li.remove(); rows.delete(j.id); } });
+          r.joints = keep;
+          changed = true;
+        }
+      });
+      if (changed) { save(); tick(); }
     }, 0);
   });
-  el.list.addEventListener('click', (e) => {
-    const b = e.target.closest('.joint-del');
-    if (!b) return;
-    const idx = jointIndex(b);
-    if (idx < 0) return;
-    S.joints.splice(idx, 1);
+  el.rolls.addEventListener('click', (e) => {
+    const b = e.target.closest('.roll-del');
+    if (!b || S.rolls.length < 2) return;
+    const id = Number(b.closest('.roll').dataset.roll);
+    S.rolls = S.rolls.filter((r) => r.id !== id);
     S.seeded = false;
-    ensureTail();
-    pruneRows();
-    appendMissingRows();
+    rebuildRolls();
     save();
     tick();
+  });
+  el.btnAddRoll.addEventListener('click', () => {
+    const r = mkRoll([]);
+    r.id = S.nextId++;
+    r.joints[0].id = S.nextId++;
+    S.rolls.push(r);
+    rebuildRolls();
+    save();
+    tick();
+    focusJoint(r.joints[0].id);
   });
 
   /* ---------- Einstellungen ---------- */
@@ -852,7 +975,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     tick();
   });
 
-  /* ---------- Kopf: Neue Rolle, Vollbild, Bildschirm wach halten ---------- */
+  /* ---------- Kopf: Reset, Vollbild, Mini-Fenster, Bildschirm wach halten ---------- */
 
   let confirmTimer = 0;
   function showConfirm(on) {
@@ -863,7 +986,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   }
   el.btnNew.addEventListener('click', () => showConfirm(true));
   el.btnNewNo.addEventListener('click', () => showConfirm(false));
-  el.btnNewYes.addEventListener('click', () => { showConfirm(false); newRoll(); });
+  el.btnNewYes.addEventListener('click', () => { showConfirm(false); resetAll(); });
 
   if (!document.fullscreenEnabled) el.btnFs.hidden = true;
   el.btnFs.addEventListener('click', () => {
@@ -876,18 +999,68 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     el.btnFs.textContent = document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild';
   });
 
+  // Mini-Fenster: kleines Fenster, das über anderen Programmen sichtbar bleibt (Chrome und Edge).
+  // Die ganze Bedienfläche zieht dorthin um und kommt beim Schliessen zurück.
+  let pipWin = null;
+  let fsWasHidden = false;
+  let pipOk = false;
+  try { pipOk = 'documentPictureInPicture' in window && window.top === window; } catch (e) { pipOk = false; }
+  el.btnMini.hidden = !pipOk;
+  function closeMini() {
+    if (!pipWin) return;
+    const w = pipWin;
+    pipWin = null;
+    document.body.insertBefore(el.wrap, el.miniNote);
+    el.miniNote.hidden = true;
+    el.btnFs.hidden = fsWasHidden;
+    el.btnMini.textContent = 'Mini-Fenster';
+    document.body.classList.toggle('is-alert', alertOn);
+    try { w.close(); } catch (e) { /* schon zu */ }
+    trackSig = '';
+    tick();
+  }
+  async function openMini() {
+    if (pipWin) { closeMini(); return; }
+    try {
+      const w = await window.documentPictureInPicture.requestWindow({ width: 480, height: 260 });
+      const d = w.document;
+      d.documentElement.lang = 'de';
+      d.title = TITLE;
+      d.head.appendChild(el.style.cloneNode(true));
+      d.body.appendChild(el.wrap);
+      d.body.classList.toggle('is-alert', alertOn);
+      document.body.classList.remove('is-alert');
+      pipWin = w;
+      fsWasHidden = el.btnFs.hidden;
+      el.btnFs.hidden = true;
+      el.miniNote.hidden = false;
+      el.btnMini.textContent = 'Mini-Fenster schliessen';
+      bindKeys(d);
+      w.setInterval(tick, 100);                    // läuft weiter, auch wenn der Browser-Tab im Hintergrund ist
+      w.addEventListener('pagehide', closeMini);
+      tick();
+    } catch (e) {
+      if (el.wrap.ownerDocument !== document) document.body.insertBefore(el.wrap, el.miniNote);
+      pipWin = null;
+      notify('Das Mini-Fenster lässt sich hier nicht öffnen. Bitte das Browserfenster von Hand verkleinern.');
+    }
+  }
+  el.btnMini.addEventListener('click', openMini);
+  el.btnMiniBack.addEventListener('click', closeMini);
+
   let wake = null;
   async function updateWakeLock() {
     try {
-      if (S.mode === 'running' && document.visibilityState === 'visible') {
-        if (!wake && navigator.wakeLock) {
-          wake = await navigator.wakeLock.request('screen');
+      const w = hostWin();
+      if (S.mode === 'running' && hostDoc().visibilityState === 'visible') {
+        if (!wake && w.navigator.wakeLock) {
+          wake = await w.navigator.wakeLock.request('screen');
           wake.addEventListener('release', () => { wake = null; });
         }
       } else if (wake) {
-        const w = wake;
+        const old = wake;
         wake = null;
-        await w.release();
+        await old.release();
       }
     } catch (e) { wake = null; }
   }
@@ -901,31 +1074,35 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   }
   let lastVal = null;
   function setVal(v) {
-    if (document.activeElement === el.val) return;
+    if (hostDoc().activeElement === el.val) return;
     if (lastVal !== v) { lastVal = v; el.val.value = v; }
   }
 
   function computeView(p, known) {
     const L = rollLen();
     const list = [];
-    S.joints.forEach((j) => {
-      const v = parseNum(j.raw);
-      if (v == null) return;
-      const eff = (S.set.fromCore && L != null) ? L - v : v;
-      const startAt = eff - S.set.lead;
-      const endAt = startAt + S.set.dur;
-      let status;
-      if (!known) status = 'wait';
-      else if (p < startAt) { status = 'pending'; j.done = false; }
-      else if (p < endAt) status = j.done ? 'seen' : 'active';
-      else status = 'passed';
-      list.push({ j, v, eff, start: startAt, end: endAt, status });
+    S.rolls.forEach((r, ri) => {
+      r.joints.forEach((j) => {
+        const v = parseNum(j.raw);
+        if (v == null) return;
+        const eff = (S.set.fromCore && L != null) ? L - v : v;
+        const startAt = eff - S.set.lead;
+        const endAt = startAt + S.set.dur;
+        let status;
+        if (!known) status = 'wait';
+        else if (p < startAt) { status = 'pending'; j.done = false; }
+        else if (p < endAt) status = j.done ? 'seen' : 'active';
+        else status = 'passed';
+        list.push({ j, roll: r, no: ri + 1, v, eff, start: startAt, end: endAt, status });
+      });
     });
-    const sorted = list.slice().sort((a, b) => a.eff - b.eff);
+    const sorted = list.slice().sort((a, b) => a.eff - b.eff || a.no - b.no);
     const actives = sorted.filter((x) => x.status === 'active');
     const active = actives.find((x) => x.eff >= p) || actives[actives.length - 1] || null;
-    const next = active || sorted.find((x) => x.status === 'pending' || x.status === 'wait') || null;
-    return { list, sorted, active, next };
+    const open = sorted.filter((x) => x.status === 'pending' || x.status === 'wait');
+    const next = active || open[0] || null;
+    const after = open.find((x) => x !== next) || null;
+    return { list, sorted, actives, active, next, after };
   }
 
   let alertOn = false;
@@ -936,34 +1113,42 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     const on = !!a;
     if (on !== alertOn) {
       alertOn = on;
-      document.body.classList.toggle('is-alert', on);
+      hostDoc().body.classList.toggle('is-alert', on);
       el.alarm.hidden = !on;
       document.title = on ? 'NAHT! ' + TITLE : TITLE;
-      if (on) window.scrollTo(0, 0);
+      if (pipWin) pipWin.document.title = document.title;
+      if (on) hostWin().scrollTo(0, 0);
     }
+    cards.forEach((c, id) => {
+      const hit = view.actives.some((x) => x.roll.id === id) ? '1' : '0';
+      if (c.card.dataset.alert !== hit) c.card.dataset.alert = hit;
+    });
     if (!on) return;
     const d = a.eff - p;
+    const nos = Array.from(new Set(view.actives.map((x) => x.no))).sort((m, n) => m - n);
+    const endAt = Math.max.apply(null, view.actives.map((x) => x.end));
     setText(el.alarmTitle, d > 0 ? 'Naht kommt' : 'Naht jetzt');
+    setText(el.alarmRoll, 'Rolle ' + nos.join(' + '));
     setText(el.alarmNum, d > 0 ? 'noch ' + Math.ceil(d) + ' m' : 'seit ' + Math.floor(-d) + ' m');
-    setText(el.alarmSub, 'Klebstelle bei ' + fmtVal(a.eff) + ' m'
-      + (S.set.fromCore && rollLen() != null ? ' (Etikett ' + fmtVal(a.v) + ' m)' : '')
-      + '. Der Hinweis endet bei ' + fmtVal(a.end) + ' m.');
+    const core = S.set.fromCore && rollLen() != null;
+    const parts = view.actives.map((x) => 'Rolle ' + x.no + ' bei ' + fmtVal(x.eff) + ' m' + (core ? ' (Etikett ' + fmtVal(x.v) + ' m)' : ''));
+    setText(el.alarmSub, 'Klebstelle: ' + parts.join(', ') + '. Der Hinweis endet bei ' + fmtVal(endAt) + ' m.');
   }
 
   function renderNext(view, p, known) {
     const nx = view.next;
-    const total = view.sorted.length;
-    let label = 'Nächste Klebstelle';
+    let roll = '';
     let big;
     let meta;
-    if (!total) {
+    let after = '';
+    if (!view.sorted.length) {
       big = '–';
       meta = 'Noch keine Klebstelle eingetragen.';
     } else if (!nx) {
       big = 'keine mehr';
       meta = 'Alle eingetragenen Klebstellen sind vorbei.';
     } else {
-      label = 'Klebstelle ' + (view.sorted.indexOf(nx) + 1) + ' von ' + total;
+      roll = 'Rolle ' + nx.no;
       const d = nx.eff - p;
       if (!known) {
         big = 'bei ' + fmtVal(nx.eff) + ' m';
@@ -972,43 +1157,49 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
         big = d > 0 ? 'in ' + Math.ceil(d) + ' m' : 'seit ' + Math.floor(-d) + ' m';
         meta = 'bei ' + fmtVal(nx.eff) + ' m';
         if (d > 0 && S.mode === 'running' && S.speed > 0) meta += ', ' + fmtEta(d / S.speed);
+        if (view.after) after = 'Danach Rolle ' + view.after.no + ' in ' + Math.ceil(view.after.eff - p) + ' m.';
       }
     }
-    setText(el.nextLabel, label);
+    setText(el.nextPre, roll ? 'Nächste Klebstelle:' : 'Nächste Klebstelle');
+    setText(el.nextRoll, roll);
     setText(el.nextBig, big);
     setText(el.nextMeta, meta);
+    setText(el.nextAfter, after);
   }
 
-  function renderRows(view, p, known) {
+  function renderRows(view, p) {
     const byId = new Map(view.list.map((x) => [x.j.id, x]));
     const core = S.set.fromCore && rollLen() != null;
-    S.joints.forEach((j, i) => {
-      const r = rows.get(j.id);
-      if (!r) return;
+    S.rolls.forEach((r) => r.joints.forEach((j) => {
+      const row = rows.get(j.id);
+      if (!row) return;
       const x = byId.get(j.id);
-      const isTail = i === S.joints.length - 1;
-      r.del.hidden = isTail && j.raw === '';
       let st = 'none';
       let txt = '';
       if (x) {
         st = x.status;
-        const pre = core ? 'Zähler ' + fmtVal(x.eff) + ' m, ' : '';
-        if (st === 'wait') txt = pre + 'wartet auf den Abgleich';
-        else if (st === 'pending') {
-          const d = x.eff - p;
-          txt = pre + 'in ' + Math.ceil(d) + ' m' + (S.mode === 'running' && S.speed > 0 ? ', ' + fmtEta(d / S.speed) : '');
-        } else if (st === 'active') txt = pre + 'Hinweis leuchtet';
-        else if (st === 'seen') txt = pre + 'gesehen';
-        else txt = pre + 'vorbei';
+        if (st === 'wait') txt = core ? 'bei ' + fmtVal(x.eff) + ' m' : 'wartet';
+        else if (st === 'pending') txt = core ? 'bei ' + fmtVal(x.eff) + ' m' : 'in ' + Math.ceil(x.eff - p) + ' m';
+        else if (st === 'active') txt = 'leuchtet';
+        else if (st === 'seen') txt = 'gesehen';
+        else txt = 'vorbei';
       } else if (j.raw !== '') {
         st = 'bad';
-        txt = 'keine gültige Zahl';
+        txt = 'keine Zahl';
       }
-      setText(r.chip, txt);
-      if (r.li.dataset.s !== st) r.li.dataset.s = st;
-    });
+      setText(row.chip, txt);
+      if (row.li.dataset.s !== st) row.li.dataset.s = st;
+    }));
   }
 
+  // Bahnen: je Rolle eine Zeile, darüber ein gemeinsamer Positionsstrich.
+  const trackOver = document.createElement('div');
+  trackOver.className = 'track-over';
+  const trackFill = document.createElement('div');
+  trackFill.className = 'track-fill';
+  const trackPos = document.createElement('div');
+  trackPos.className = 'track-pos';
+  trackOver.append(trackFill, trackPos);
   let trackSig = '';
   function renderTrack(view, p) {
     const L = rollLen();
@@ -1017,18 +1208,29 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       const far = view.sorted.length ? view.sorted[view.sorted.length - 1].end : 0;
       max = Math.max(1000, Math.ceil((Math.max(far, p) + 200) / 500) * 500);
     }
-    const w = el.trackBar.clientWidth || 600;
-    const sig = max + '|' + w + '|' + view.sorted.map((x) => x.eff + ':' + x.start + ':' + x.end).join(',');
+    const sig = max + '|' + S.rolls.map((r) => r.id).join('.') + '|'
+      + view.list.map((x) => x.roll.id + ':' + x.eff + ':' + x.start + ':' + x.end).join(',');
     if (sig !== trackSig) {
       trackSig = sig;
-      el.trackMarks.textContent = '';
-      el.laneTop.textContent = '';
-      el.laneBot.textContent = '';
+      el.lanes.textContent = '';
       setText(el.trackEnd, fmtVal(max) + ' m');
       const c01 = (n) => Math.min(1, Math.max(0, n));
-      let lastTop = -1e9;
-      let lastBot = -1e9;
-      view.sorted.forEach((x) => {
+      const bars = new Map();
+      S.rolls.forEach((r, i) => {
+        const lane = document.createElement('div');
+        lane.className = 'lane';
+        const no = document.createElement('span');
+        no.className = 'lane-no';
+        no.textContent = String(i + 1);
+        const bar = document.createElement('div');
+        bar.className = 'lane-bar';
+        lane.append(no, bar);
+        el.lanes.appendChild(lane);
+        bars.set(r.id, bar);
+      });
+      view.list.forEach((x) => {
+        const bar = bars.get(x.roll.id);
+        if (!bar) return;
         const a = c01(x.start / max);
         const b = c01(x.end / max);
         const win = document.createElement('i');
@@ -1038,26 +1240,20 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
         const tk = document.createElement('i');
         tk.className = 'tr-tick';
         tk.style.left = (c01(x.eff / max) * 100) + '%';
-        el.trackMarks.append(win, tk);
-        // Beschriftung auf zwei Zeilen verteilen, damit nahe Klebstellen sich nicht überdecken
-        const px = Math.min(w - 20, Math.max(20, c01(x.eff / max) * w));
-        const lab = document.createElement('span');
-        lab.className = 'tr-lab';
-        lab.textContent = fmtVal(x.eff);
-        lab.style.left = px + 'px';
-        if (px - lastTop >= 46) { lastTop = px; el.laneTop.appendChild(lab); }
-        else if (px - lastBot >= 46) { lastBot = px; el.laneBot.appendChild(lab); }
+        bar.append(win, tk);
       });
+      el.lanes.appendChild(trackOver);
     }
-    setText(el.trackRest, L == null ? '' : p < L ? 'noch ' + Math.ceil(L - p) + ' m auf der Rolle' : 'Rollenende erreicht');
+    setText(el.trackRest, L == null ? '' : p < L ? 'noch ' + Math.ceil(L - p) + ' m auf den Rollen' : 'Rollenende erreicht');
     const f = Math.min(1, Math.max(0, p / max));
-    el.trackFill.style.width = (f * 100) + '%';
-    el.trackPos.style.left = (f * 100) + '%';
+    trackFill.style.width = (f * 100) + '%';
+    trackPos.style.left = (f * 100) + '%';
   }
 
   let lastSpeedShown = null;
   function renderAction(now, est, view) {
     const running = S.mode === 'running';
+    const doc = hostDoc();
     el.btnStop.disabled = !running;
     el.btnUndo.disabled = hist.length === 0;
     el.btnUnpin.hidden = !(running && S.pinned != null);
@@ -1087,7 +1283,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       } else if (S.prov) {
         hint = 'Für eine genauere Geschwindigkeit bei ' + fmtVal(tg.v) + ' m nochmals Enter drücken.';
       } else if (nx && nx.start - est < 3 * S.set.step && tg.v < nx.start && (S.anchor === 'start' || nx.start - S.pos > S.set.step)) {
-        hint = 'Klebstelle in ' + Math.ceil(nx.eff - est) + ' m. Jetzt nochmals abgleichen.';
+        hint = 'Klebstelle Rolle ' + nx.no + ' in ' + Math.ceil(nx.eff - est) + ' m. Jetzt nochmals abgleichen.';
         urgent = true;
       } else {
         hint = 'Abgleichen geht jederzeit. Anderer Zählerstand: Zahl anklicken, eintippen, mit Enter bestätigen.';
@@ -1097,15 +1293,22 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     const L = rollLen();
     const atEnd = L != null && S.started && (est != null ? est : S.pos) >= L;
     if (atEnd) {
-      hint = 'Rollenende (' + fmtVal(L) + ' m) erreicht. Beim Rollenwechsel oben «Reset für neue Rolle» drücken.';
+      hint = 'Rollenende (' + fmtVal(L) + ' m) erreicht. Beim Rollenwechsel oben «Reset für neue Rollen» drücken.';
       urgent = true;
     }
+    // Solange ein Eingabefeld aktiv ist, startet Enter nichts.
+    const busy = isTextField(doc.activeElement);
+    if (busy) {
+      hint = 'Eingabefeld aktiv: Enter bestätigt nur die Eingabe, Esc verlässt das Feld.';
+      urgent = true;
+    }
+    el.action.classList.toggle('is-busy', busy);
     el.btnNew.classList.toggle('is-due', atEnd);
     setText(el.hint, hint);
     el.hint.classList.toggle('is-urgent', urgent);
     el.val.setAttribute('aria-label', running ? 'Zählerstand beim nächsten Enter in Metern' : 'Zählerstand jetzt in Metern');
 
-    if (document.activeElement !== el.setSpeed) {
+    if (doc.activeElement !== el.setSpeed) {
       const shown = S.speed != null ? (S.speed * 60).toFixed(1) : '';
       if (shown !== lastSpeedShown) { lastSpeedShown = shown; el.setSpeed.value = shown; }
     }
@@ -1136,7 +1339,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     const view = computeView(p, known);
     renderAlert(view, p);
     renderNext(view, p, known);
-    renderRows(view, p, known);
+    renderRows(view, p);
     renderTrack(view, p);
     renderAction(now, est, view);
 
@@ -1146,19 +1349,18 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       : '');
     el.dirWarn.hidden = !(S.set.fromCore && rollLen() == null);
     setText(el.jointNote, S.seeded
-      ? 'Diese vier Werte stammen vom Etikett-Foto (Rolle 15000 m). Für eine andere Rolle oben «Reset für neue Rolle» drücken.'
-      : 'Nach jeder Zahl erscheint ein neues Feld. Die ganze Etikett-Zeile geht auch auf einmal: 3710; 4420; 7120; 7920');
+      ? 'Rolle 1 zeigt als Beispiel die Werte vom Etikett-Foto. Vor dem ersten Lauf oben «Reset für neue Rollen» drücken und die echten Werte eintragen.'
+      : 'Nach jeder Zahl erscheint ein neues Feld. Enter im leeren Feld springt zur nächsten Rolle, ein geleertes Feld löscht die Klebstelle. Die ganze Etikett-Zeile geht auch auf einmal: 3710; 4420; 7120; 7920');
   }
 
   /* ---------- Start ---------- */
 
-  rebuildRows();
+  rebuildRolls();
   showSettings();
   if (loadNote) notify(loadNote);
   tick();
   updateWakeLock();
   setInterval(tick, 100);
-  window.addEventListener('resize', () => { trackSig = ''; tick(); });
 })();
 </script>
 </body>
