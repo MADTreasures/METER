@@ -1,11 +1,11 @@
-# Nahtwarner
+# METER
 
 Ein einzelnes HTML-Programm für die Folienmaschine. Es rechnet die durchgelaufenen Meter mit und
 färbt den ganzen Bildschirm grün, wenn eine Klebstelle (Naht/Joint) der Rolle kommt.
 
 ## Starten
 
-`index.html` auf den PC kopieren und per Doppelklick im Browser öffnen. Es braucht kein Internet
+`METER.html` auf den PC kopieren und per Doppelklick im Browser öffnen. Es braucht kein Internet
 und keine Installation. Das Browserfenster muss angeklickt sein, damit die Tasten ankommen.
 
 ## Bedienung
