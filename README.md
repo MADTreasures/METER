@@ -27,6 +27,21 @@ Nachgleichen unterwegs: **Enter** merkt die nächste volle Hundert vor (mit − 
 Ein Enter, der viel zu früh kommt (schneller als die eingestellte Höchstgeschwindigkeit, Grundeinstellung
 600 m/min), wird nicht übernommen. «Geschwindigkeit neu messen» verwirft eine falsche Messung.
 
+## Maschinengeschwindigkeit (Bg/h)
+
+Unter dem Zählwerk lässt sich die Druckgeschwindigkeit der Maschine eintragen, z. B. `5800` Bg/h.
+Das Programm merkt sich dazu, wie schnell die Folie dabei abläuft (Meter je Bogen), und zwar für
+jede eingetragene Geschwindigkeit einzeln.
+
+- Beim ersten Lauf mit einer Geschwindigkeit wird wie gewohnt kalibriert und der Wert gemerkt.
+- Bei späteren Läufen mit derselben Geschwindigkeit genügt ein einziger Enter beim Start.
+- Wird die Maschine umgestellt (z. B. auf 6200 Bg/h), den neuen Wert eintragen. Ist er schon gemerkt,
+  gilt er sofort. Sonst wird umgerechnet und der nächste Enter prüft das.
+- Jeder Abgleich über eine längere Strecke macht den gemerkten Wert genauer.
+
+Die gemerkten Werte stehen unter «Einstellungen» und lassen sich dort einzeln löschen.
+Mit eingetragenen Bg/h zeigt der Hinweis auch, wie viele Bogen es bis zur Klebstelle noch sind.
+
 ## Kleines Fenster
 
 Die Anzeige passt sich der Fenstergrösse an. Wird das Fenster klein gezogen (z. B. oben rechts in die

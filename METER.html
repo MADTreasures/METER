@@ -141,6 +141,14 @@ kbd {
 .dot { width: .7em; height: .7em; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
 .dot.is-on { background: var(--ink); animation: blink 1.2s steps(1, end) infinite; }
 .status .speed { color: var(--muted); font-weight: 400; }
+.status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+.mach { display: flex; flex-wrap: wrap; align-items: center; gap: .15em .45em; font-weight: 600; }
+.mach-in {
+  width: 4.8rem; padding: .15em .4em; text-align: right;
+  font: 600 1.05rem/1.2 var(--font-display); font-variant-numeric: tabular-nums;
+  background: var(--field); color: var(--ink); border: 1.5px solid var(--line); border-radius: 6px;
+}
+.mach-note { font-weight: 400; }
 
 .next { display: grid; gap: 4px; min-width: 0; }
 .next-big {
@@ -207,6 +215,10 @@ kbd {
   background: none; border: 1.5px solid transparent; border-radius: 6px; color: var(--muted);
 }
 .roll-del:hover { border-color: var(--line); color: var(--ink); }
+.learned { display: grid; gap: 6px; }
+.set-head { font-weight: 600; }
+.learn-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-variant-numeric: tabular-nums; }
+.learn-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
 .joint-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .joint { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; gap: 8px; }
 .joint-in {
@@ -260,7 +272,10 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   .readout { grid-template-columns: auto minmax(0, 1fr); gap: 14px; }
   .counter { gap: 4px; }
   .drums { font-size: clamp(1.3rem, min(9vw, 26vh), 7rem); }
-  .status, .next-meta { font-size: .85rem; }
+  .status, .next-meta, .mach { font-size: .85rem; }
+  .speed-qual, .mach label, .mach-note { display: none; }
+  .status-row { gap: 2px 12px; }
+  .mach-in { width: 3.7rem; font-size: .9rem; padding: .05em .3em; }
   .action { gap: 6px; border-radius: 10px; }
   .act-line { gap: 6px 12px; }
   .keycap-main { padding: .5em .7em; box-shadow: 0 3px 0 var(--accent-deep); }
@@ -299,7 +314,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     <p class="alarm-big"><span id="alarmTitle" role="alert">Naht kommt</span> <span class="alarm-roll" id="alarmRoll"></span> <span class="alarm-num" id="alarmNum" aria-live="off"></span></p>
     <div class="alarm-row">
       <p id="alarmSub"></p>
-      <button class="btn" id="btnSeen" type="button">Naht gesehen, Hinweis aus</button>
+      <button class="btn" id="btnSeen" type="button">Bogen kontrolliert, Hinweis aus</button>
     </div>
   </section>
 
@@ -312,7 +327,10 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
         </div>
         <span class="unit" aria-hidden="true">m</span>
       </div>
-      <p class="status"><span class="dot" id="dot"></span><span id="statusText">Bereit</span><span class="speed" id="speedText"></span></p>
+      <div class="status-row">
+        <p class="status"><span class="dot" id="dot"></span><span id="statusText">Bereit</span><span class="speed"><span id="speedText"></span><span class="speed-qual" id="speedQual"></span></span></p>
+        <p class="mach"><label for="bghInput">Maschine</label><input class="mach-in" id="bghInput" type="text" inputmode="numeric" autocomplete="off" placeholder="–"><span>Bg/h</span><span class="small mach-note" id="bghNote"></span></p>
+      </div>
     </div>
     <div class="next">
       <p class="label"><span class="lbl-long" id="nextPre">Nächste Klebstelle</span> <span class="next-roll" id="nextRoll"></span></p>
@@ -391,6 +409,11 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
           <label class="radio"><input type="radio" name="dir" id="dirCore" value="core"> <span>ab Kern (innen). Zählerstand = Rollenlänge minus Angabe.</span></label>
         </fieldset>
         <p class="small" id="dirWarn" hidden>Für «ab Kern» bitte die Rollenlänge eintragen.</p>
+        <div class="learned">
+          <p class="set-head">Gemerkte Geschwindigkeiten</p>
+          <ul class="learn-list" id="learnList"></ul>
+          <p class="small" id="learnEmpty">Noch nichts gemerkt. Beim Zählwerk die Maschinengeschwindigkeit in Bg/h eintragen und kalibrieren. Das Programm merkt sich dann, wie schnell die Folie dabei abläuft.</p>
+        </div>
       </div>
     </div>
   </details>
@@ -412,13 +435,14 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
   const TITLE = 'METER';
   const LOCKOUT_MS = 700;               // Schutz gegen Doppeldruck
   const STALE_MS = 8 * 3600 * 1000;     // ältere laufende Sitzungen werden beim Öffnen gestoppt
-  const RUN_FIELDS = ['mode', 'started', 'pos', 't0', 'anchor', 'speed', 'conf', 'prov', 'base', 'mark', 'markBy'];
+  const RUN_FIELDS = ['mode', 'started', 'pos', 't0', 'anchor', 'speed', 'conf', 'prov', 'src', 'from', 'bgh', 'base', 'mark', 'markBy'];
 
   const $ = (id) => document.getElementById(id);
   const el = {
     wrap: $('wrap'), style: $('meterStyle'),
     drums: $('drums'), drum: Array.from(document.querySelectorAll('.drum')), dot: $('dot'),
-    statusText: $('statusText'), speedText: $('speedText'),
+    statusText: $('statusText'), speedText: $('speedText'), speedQual: $('speedQual'),
+    bgh: $('bghInput'), bghNote: $('bghNote'), learnList: $('learnList'), learnEmpty: $('learnEmpty'),
     nextPre: $('nextPre'), nextRoll: $('nextRoll'), nextBig: $('nextBig'), nextMeta: $('nextMeta'), nextAfter: $('nextAfter'),
     alarm: $('alarm'), alarmTitle: $('alarmTitle'), alarmRoll: $('alarmRoll'), alarmNum: $('alarmNum'),
     alarmSub: $('alarmSub'), btnSeen: $('btnSeen'),
@@ -459,6 +483,10 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       speed: null,          // m/s
       conf: false,          // Geschwindigkeit bestätigt: zwei Messungen stimmen überein (oder von Hand gesetzt)
       prov: false,          // Geschwindigkeit enthält noch den Anlauf
+      src: null,            // woher die Geschwindigkeit stammt: 'measured' | 'learned' | 'scaled' | 'manual'
+      from: null,           // Bg/h, aus denen sie gemerkt oder umgerechnet wurde
+      bgh: null,            // Maschinengeschwindigkeit in Bogen je Stunde, vom Bediener eingetragen
+      learn: [],            // gemerkt: { bgh, mpb (Meter Folie je Bogen), d (gemessene Strecke), at }
       base: null,           // erster sauberer Abgleich seit dem Anfahren, für die lange Messstrecke
       mark: null,           // Zählerstand, auf den der nächste Enter setzt. Ändert sich nie von selbst.
       markBy: null,         // 'auto' = Kalibrier-Marke in fester Folge, 'user' = vorgemerkt oder eingetippt
@@ -503,7 +531,11 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     if (!s.rolls.length) s.rolls = [mkRoll([])];
     renumber(s);
     if (typeof s.pos !== 'number' || !Number.isFinite(s.pos)) s.pos = 0;
-    if (typeof s.speed !== 'number' || !(s.speed > 0) || s.speed * 60 > s.set.maxSpeed) { s.speed = null; s.conf = false; }
+    if (typeof s.speed !== 'number' || !(s.speed > 0) || s.speed * 60 > s.set.maxSpeed) { s.speed = null; s.conf = false; s.src = null; }
+    if (s.speed != null && !s.src) s.src = 'measured';
+    if (!(typeof s.bgh === 'number' && s.bgh > 0)) s.bgh = null;
+    s.learn = (Array.isArray(s.learn) ? s.learn : []).filter((e) => e && e.bgh > 0 && e.mpb > 0)
+      .map((e) => ({ bgh: e.bgh, mpb: e.mpb, d: e.d > 0 ? e.d : 1, at: e.at || 0 }));
     if (s.mode === 'running') {
       const age = Date.now() - s.t0;
       if (typeof s.t0 !== 'number' || !(age >= 0) || age > STALE_MS) {
@@ -574,6 +606,82 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     return t;
   }
 
+  // Gemerkte Geschwindigkeiten. Die Folie läuft je Bogen ein festes Stück ab. Gemerkt wird deshalb
+  // je Maschinengeschwindigkeit (Bg/h), wie viele Meter Folie je Bogen gemessen wurden.
+  function learnedFor(bgh) {
+    if (bgh == null || !S.learn.length) return null;
+    let best = null;
+    S.learn.forEach((e) => { if (!best || Math.abs(e.bgh - bgh) < Math.abs(best.bgh - bgh)) best = e; });
+    return { mpb: best.mpb, exact: best.bgh === bgh, from: best.bgh };
+  }
+  function learn(mps, dist) {
+    if (S.bgh == null || !(mps > 0)) return '';
+    const mpb = mps * 3600 / S.bgh;
+    const d = Math.max(1, dist);
+    const e = S.learn.find((x) => x.bgh === S.bgh);
+    if (!e) {
+      S.learn.push({ bgh: S.bgh, mpb, d, at: Date.now() });
+    } else if (Math.abs(mpb - e.mpb) / e.mpb > 0.05) {
+      e.mpb = mpb; e.d = d; e.at = Date.now();          // deutlich anders (anderer Auftrag): ersetzen
+    } else {
+      e.mpb = (e.mpb * e.d + mpb * d) / (e.d + d);      // sonst mitteln, lange Messstrecken zählen mehr
+      e.d = Math.min(e.d + d, 20000); e.at = Date.now();
+    }
+    S.learn.sort((a, b) => a.bgh - b.bgh);
+    return ' Gemerkt für ' + fmtVal(S.bgh) + ' Bg/h.';
+  }
+  // Ist noch keine Geschwindigkeit bekannt, die gemerkte zur eingetragenen Maschinengeschwindigkeit nehmen.
+  function adoptLearned() {
+    if (S.speed != null || S.bgh == null) return;
+    const L = learnedFor(S.bgh);
+    if (!L) return;
+    const sp = L.mpb * S.bgh / 3600;
+    if (sp > maxSpeed()) return;
+    S.speed = sp; S.conf = L.exact; S.prov = false; S.src = L.exact ? 'learned' : 'scaled'; S.from = L.from;
+  }
+  // Der Bediener trägt eine (neue) Maschinengeschwindigkeit ein.
+  function applyBgh(v) {
+    if (v === S.bgh) return;
+    pushHist();
+    const now = Date.now();
+    const oldBgh = S.bgh;
+    const oldSpeed = S.speed;
+    S.bgh = v;
+    if (v == null) { notify('Maschinengeschwindigkeit entfernt.'); afterChange(); return; }
+    // Erst kalibriert, dann die Bg/h dazu eingetragen: die gemessene Geschwindigkeit gehört zu diesem Wert.
+    if (oldBgh == null && oldSpeed != null && S.conf && S.src === 'measured') {
+      notify(fmtVal(v) + ' Bg/h eingetragen.' + learn(oldSpeed, 300));
+      afterChange();
+      return;
+    }
+    const L = learnedFor(v);
+    let sp = null;
+    let src = 'scaled';
+    let from = null;
+    if (L && L.exact) { sp = L.mpb * v / 3600; src = 'learned'; from = v; }
+    else if (oldSpeed != null && oldBgh != null) { sp = oldSpeed * v / oldBgh; from = oldBgh; }
+    else if (L) { sp = L.mpb * v / 3600; from = L.from; }
+    if (sp == null || sp > maxSpeed()) {
+      notify(fmtVal(v) + ' Bg/h eingetragen. Die Folien-Geschwindigkeit dazu wird beim Kalibrieren gemessen und gemerkt.');
+      afterChange();
+      return;
+    }
+    if (S.mode === 'running') {
+      const est = estimate(now);
+      if (est != null) { S.pos = est; S.t0 = now; S.anchor = 'start'; }
+      S.base = null;
+    }
+    S.speed = sp; S.conf = src === 'learned'; S.prov = false; S.src = src; S.from = from;
+    if (S.mode === 'running') {
+      if (S.conf) setMark(null);
+      else if (S.mark == null) setMark(nextAbove(estimate(now)), 'auto');
+    }
+    notify(src === 'learned'
+      ? fmtVal(v) + ' Bg/h: Folie läuft mit ' + fmtSpeed(sp) + ' (gemerkt).'
+      : fmtVal(v) + ' Bg/h: Folie etwa ' + fmtSpeed(sp) + ', umgerechnet von ' + fmtVal(from) + ' Bg/h. Der nächste Enter prüft das.');
+    afterChange();
+  }
+
   // Die Marke ist der Zählerstand, auf den der nächste Enter setzt. Sie bleibt stehen, bis Enter
   // gedrückt oder sie von Hand geändert wird. Der mitgerechnete Stand verschiebt sie nie.
   function setMark(v, by) { S.mark = v; S.markBy = v == null ? null : by; }
@@ -615,6 +723,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     }
     pushHist();
     let extra = '';
+    let learned = '';
     if (seg != null) {
       if (seg > maxSpeed()) {
         extra = ' Die Geschwindigkeit wäre unglaubwürdig hoch (' + fmtSpeed(seg) + ') und wurde nicht übernommen.';
@@ -622,20 +731,27 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
         // Saubere Strecke bei laufender Folie. Passt sie zur langen Messstrecke, zählt die lange.
         const agree = old != null && Math.abs(seg - old) / old <= 0.10;
         const long = S.base ? (m - S.base.pos) / ((now - S.base.t) / 1000) : null;
+        let measured = dist;
         if (long != null && long > 0 && Math.abs(seg - long) / long <= 0.04) {
           S.speed = long;
+          measured = m - S.base.pos;
         } else {
           S.speed = seg;
           S.base = { pos: prev.pos, t: prev.t };
         }
-        S.prov = false;
+        S.prov = false; S.src = 'measured';
         S.conf = agree;                            // bestätigt, wenn zwei Messungen übereinstimmen
+        if (agree) learned = learn(S.speed, measured);
       } else {
         // Strecke enthält das Anfahren. Eine bekannte Geschwindigkeit bleibt, wenn sie dazu passt.
         if (old != null && Math.abs(seg - old) / old <= 0.10) {
           S.conf = true;
+          if (dist >= 10 * S.set.step) {           // lange Strecke: der Anlauf fällt nicht mehr ins Gewicht
+            S.speed = seg; S.prov = false; S.src = 'measured';
+            learned = learn(seg, dist);
+          }
         } else {
-          S.speed = seg; S.prov = true; S.conf = false;
+          S.speed = seg; S.prov = true; S.conf = false; S.src = 'measured';
         }
         S.base = null;
       }
@@ -651,7 +767,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       msg += ' Geschwindigkeit ' + fmtSpeed(S.speed) + (S.conf ? ', bestätigt.' : ', noch nicht bestätigt.');
       if (old != null && Math.abs(S.speed - old) / old > 0.10) msg += ' Vorher ' + fmtSpeed(old) + '.';
     }
-    notify(msg + extra);
+    notify(msg + learned + extra);
     return true;
   }
 
@@ -678,7 +794,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     pushHist();
     const now = Date.now();
     if (S.mode === 'running' && S.speed != null) { S.pos = estimate(now); S.t0 = now; S.anchor = 'start'; }
-    S.speed = mps; S.conf = true; S.prov = false; S.base = null;
+    S.speed = mps; S.conf = true; S.prov = false; S.src = 'manual'; S.base = null;
     if (S.mode === 'running') setMark(null);
     notify('Geschwindigkeit von Hand gesetzt: ' + fmtSpeed(mps) + '.');
     afterChange();
@@ -692,23 +808,25 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       const est = estimate(now);
       if (est != null) S.pos = est;
       S.t0 = now; S.anchor = 'none'; S.base = null;
-      S.speed = null; S.conf = false; S.prov = false;
+      S.speed = null; S.conf = false; S.prov = false; S.src = null;
       setMark(nextAbove(S.pos), 'auto');
     } else {
-      S.speed = null; S.conf = false; S.prov = false;
+      S.speed = null; S.conf = false; S.prov = false; S.src = null;
     }
     notify('Geschwindigkeit gelöscht. Sie wird mit den nächsten Enter-Drücken neu gemessen.');
     afterChange();
   }
 
-  // Rollenwechsel: Zähler auf 0, alle Klebstellen leer, Anzahl Rollen bleibt, Geschwindigkeit wird neu gemessen.
+  // Rollenwechsel: Zähler auf 0, alle Klebstellen leer, Anzahl Rollen bleibt. Die Geschwindigkeit kommt aus dem
+  // Gemerkten zur eingetragenen Maschinengeschwindigkeit; gibt es dazu nichts, wird neu kalibriert.
   function resetAll() {
     hist.length = 0;
     S.rolls = S.rolls.map(() => mkRoll([]));
     renumber(S);
     S.mode = 'stopped'; S.started = false; S.pos = 0; S.t0 = null; S.anchor = 'start';
-    S.speed = null; S.conf = false; S.prov = false; S.base = null;
+    S.speed = null; S.conf = false; S.prov = false; S.src = null; S.base = null;
     setMark(null);
+    adoptLearned();
     rebuildRolls();
     notify('Reset: Zähler auf 0. Klebstellen der neuen Rollen vom Etikett eintragen.');
     afterChange();
@@ -826,6 +944,37 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     }
     lastVal = null;
     afterChange();
+  });
+
+  // Maschinengeschwindigkeit in Bogen je Stunde
+  let bghEdited = false;
+  let lastBgh = null;
+  el.bgh.addEventListener('focus', () => { bghEdited = false; el.bgh.select(); });
+  el.bgh.addEventListener('input', () => {
+    bghEdited = true;
+    const c = el.bgh.value.replace(/\D/g, '');
+    if (c !== el.bgh.value) el.bgh.value = c;
+  });
+  el.bgh.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); el.bgh.blur(); }
+    else if (e.key === 'Escape') { bghEdited = false; el.bgh.blur(); }
+  });
+  el.bgh.addEventListener('blur', () => {
+    if (bghEdited) {
+      const v = parseNum(el.bgh.value);
+      applyBgh(v != null && v > 0 ? v : null);
+      bghEdited = false;
+    }
+    lastBgh = null;
+    tick();
+  });
+  el.learnList.addEventListener('click', (e) => {
+    const b = e.target.closest('.learn-del');
+    if (!b) return;
+    const bgh = Number(b.dataset.bgh);
+    S.learn = S.learn.filter((x) => x.bgh !== bgh);
+    save();
+    tick();
   });
 
   /* ---------- Rollen und ihre Klebstellen-Felder ---------- */
@@ -1186,6 +1335,31 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     laneEls.forEach((lane, id) => { const h = hit(id); if (lane.dataset.alert !== h) lane.dataset.alert = h; });
   }
 
+  // Meter Folie je Bogen im laufenden Betrieb, sobald Folien- und Maschinengeschwindigkeit bekannt sind
+  const metersPerSheet = () => (S.speed > 0 && S.bgh > 0 ? S.speed * 3600 / S.bgh : null);
+
+  let learnSig = null;
+  function renderLearned() {
+    const sig = S.learn.map((e) => e.bgh + ':' + e.mpb.toFixed(5)).join('|');
+    if (sig === learnSig) return;
+    learnSig = sig;
+    el.learnList.textContent = '';
+    S.learn.forEach((e) => {
+      const li = document.createElement('li');
+      const t = document.createElement('span');
+      t.textContent = fmtVal(e.bgh) + ' Bg/h = ' + fmtSpeed(e.mpb * e.bgh / 3600) + ' Folie (' + e.mpb.toFixed(3) + ' m je Bogen)';
+      const del = document.createElement('button');
+      del.className = 'roll-del learn-del';
+      del.type = 'button';
+      del.textContent = '×';
+      del.dataset.bgh = String(e.bgh);
+      del.setAttribute('aria-label', 'Gemerkten Wert für ' + fmtVal(e.bgh) + ' Bg/h löschen');
+      li.append(t, del);
+      el.learnList.appendChild(li);
+    });
+    el.learnEmpty.hidden = S.learn.length > 0;
+  }
+
   let alertOn = false;
   let activeJoint = null;
   function renderAlert(view, p) {
@@ -1211,7 +1385,10 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     setText(el.alarmNum, d > 0 ? 'noch ' + Math.ceil(d) + ' m' : 'seit ' + Math.floor(-d) + ' m');
     const core = S.set.fromCore && rollLen() != null;
     const parts = view.actives.map((x) => 'Rolle ' + x.no + ' bei ' + fmtVal(x.eff) + ' m' + (core ? ' (Etikett ' + fmtVal(x.v) + ' m)' : ''));
-    setText(el.alarmSub, 'Klebstelle: ' + parts.join(', ') + '. Der Hinweis endet bei ' + fmtVal(endAt) + ' m.');
+    const mpb = metersPerSheet();
+    setText(el.alarmSub, 'Bogen kontrollieren: ' + parts.join(', ') + '.'
+      + (mpb && d > 0 ? ' Noch etwa ' + Math.round(d / mpb) + ' Bogen.' : '')
+      + ' Der Hinweis endet bei ' + fmtVal(endAt) + ' m.');
   }
 
   function renderNext(view, p, known) {
@@ -1236,6 +1413,8 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
         big = d > 0 ? 'in ' + Math.ceil(d) + ' m' : 'seit ' + Math.floor(-d) + ' m';
         meta = 'bei ' + fmtVal(nx.eff) + ' m';
         if (d > 0 && S.mode === 'running' && S.speed > 0) meta += ', ' + fmtEta(d / S.speed);
+        const mpb = metersPerSheet();
+        if (d > 0 && mpb) meta += ', etwa ' + Math.round(d / mpb) + ' Bogen';
         if (view.after) after = 'Danach Rolle ' + view.after.no + ' in ' + Math.ceil(view.after.eff - p) + ' m.';
       }
     }
@@ -1353,8 +1532,12 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
       setVal(fmtFloor(S.pos));
       const m1 = nextAbove(S.pos);
       if (S.speed != null && S.conf) hint = 'Geschwindigkeit ' + fmtSpeed(S.speed) + ' ist bekannt. Ein Enter genügt.';
+      else if (S.speed != null && S.src === 'scaled') hint = 'Geschwindigkeit etwa ' + fmtSpeed(S.speed) + ', umgerechnet von ' + fmtVal(S.from) + ' Bg/h. Der Enter bei ' + fmtVal(m1) + ' m prüft sie.';
       else if (S.started) hint = 'Maschine steht. Zeigt der Zähler etwas anderes, die Zahl oben korrigieren.';
-      else hint = 'Danach Enter bei ' + fmtVal(m1) + ' m und nochmals bei ' + fmtVal(m1 + S.set.step) + ' m auf dem Zähler. So wird die Geschwindigkeit gemessen.';
+      else {
+        hint = 'Danach Enter bei ' + fmtVal(m1) + ' m und nochmals bei ' + fmtVal(m1 + S.set.step) + ' m auf dem Zähler. So wird die Geschwindigkeit gemessen.';
+        if (S.bgh == null) hint += ' Mit eingetragenen Bg/h merkt sich das Programm die Geschwindigkeit für später.';
+      }
     } else if (hasMark) {
       pre = 'drücken, wenn der Zähler';
       post = 'zeigt';
@@ -1418,9 +1601,24 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     el.dot.classList.toggle('is-on', running);
     setText(el.statusText, running ? 'Läuft' : S.started ? 'Gestoppt' : 'Bereit');
     let sp = '';
+    let qual = '';
     if (running && !known) sp = 'Geschwindigkeit wird gemessen';
-    else if (S.speed != null) sp = fmtSpeed(S.speed) + (S.conf ? ', kalibriert' : ', noch nicht bestätigt');
+    else if (S.speed != null) {
+      sp = fmtSpeed(S.speed);
+      if (S.src === 'learned') qual = ', gemerkt für ' + fmtVal(S.from) + ' Bg/h';
+      else if (S.src === 'scaled') qual = ', umgerechnet von ' + fmtVal(S.from) + ' Bg/h' + (S.conf ? '' : ', noch nicht bestätigt');
+      else if (S.src === 'manual') qual = ', von Hand';
+      else qual = S.conf ? ', kalibriert' : ', noch nicht bestätigt';
+    }
     setText(el.speedText, sp);
+    setText(el.speedQual, qual);
+    if (hostDoc().activeElement !== el.bgh) {
+      const shown = S.bgh != null ? fmtVal(S.bgh) : '';
+      if (shown !== lastBgh) { lastBgh = shown; el.bgh.value = shown; }
+    }
+    const mpbNow = metersPerSheet();
+    setText(el.bghNote, mpbNow ? mpbNow.toFixed(3) + ' m je Bogen' : '');
+    renderLearned();
 
     const view = computeView(p, known);
     renderAlert(view, p);
@@ -1439,6 +1637,7 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
 
   /* ---------- Start ---------- */
 
+  if (S.mode === 'stopped') adoptLearned();
   rebuildRolls();
   showSettings();
   if (loadNote) notify(loadNote);
