@@ -96,6 +96,13 @@ kbd {
 }
 .btn:hover:not(:disabled) { border-color: var(--ink); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
+/* Reset bei Folienwechsel: der auffälligste Knopf neben Enter */
+.btn-reset {
+  gap: .7em; padding: .5em 1em .5em .8em; font-weight: 700;
+  background: var(--ink); border: 2px solid var(--ink); color: var(--panel);
+}
+.btn-reset:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.reset-ico { width: 4.3em; height: 2em; flex: none; }
 .btn.is-due { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn-link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; text-decoration: underline; }
 
@@ -301,7 +308,15 @@ legend { padding: 0; font-weight: 600; margin-bottom: 6px; }
     <div class="top-actions">
       <button class="btn" id="btnMini" type="button" hidden>Mini-Fenster</button>
       <button class="btn btn-fs" id="btnFs" type="button">Vollbild</button>
-      <button class="btn" id="btnNew" type="button">Reset bei Folienwechsel</button>
+      <button class="btn btn-reset" id="btnNew" type="button">
+        <svg class="reset-ico" viewBox="0 0 64 30" aria-hidden="true" focusable="false">
+          <circle cx="10" cy="16.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/>
+          <path d="M21.5 16.5h10M26.5 11.5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="47" cy="16.5" r="8" fill="none" stroke="currentColor" stroke-width="8"/>
+          <path d="M47 5.8h15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+        </svg>
+        <span>Reset bei Folienwechsel</span>
+      </button>
     </div>
   </header>
 
