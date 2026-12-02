@@ -36,6 +36,21 @@ Ein Enter, der viel zu früh kommt (schneller als die eingestellte Höchstgeschw
 600 m/min), wird nicht übernommen. «Geschwindigkeit neu messen» verwirft eine falsche Messung.
 Die erste Marke (200 m) lässt sich unter «Einstellungen» ändern.
 
+## Werte kopieren und frühere Werte
+
+Rollen aus demselben Los haben oft dieselben Klebstellen. Statt alles nochmals zu tippen:
+
+- **Ziehen:** Den Namen einer Rolle (mit dem Kopier-Zeichen) anfassen und auf eine andere Rolle ziehen.
+  Die Werte landen dort. Das geht mit der Maus und mit dem Finger.
+- **Antippen:** Den Namen einer Rolle antippen, dann die Zielrolle antippen. In der Leiste, die dabei
+  erscheint, kopiert «In alle anderen Rollen» die Werte in einem Schritt überallhin.
+- **Frühere Werte:** Der Knopf «Frühere Werte» oder die **Rücktaste** zeigt alle bisher eingegebenen
+  Zahlenreihen. Sie lassen sich genauso auf eine Rolle ziehen oder antippen. Nach einem Reset holt
+  «Stand vor dem letzten Reset zurückholen» alle Rollen auf einmal wieder.
+
+Die Zahlenreihen werden beim ersten Enter und beim Reset gemerkt (die letzten zwölf verschiedenen).
+Kopieren ersetzt die Werte der Zielrolle; **Rückgängig** nimmt es zurück.
+
 ## Maschinengeschwindigkeit (Bg/h)
 
 Unter dem Zählwerk lässt sich die Druckgeschwindigkeit der Maschine eintragen, z. B. `5800` Bg/h.
